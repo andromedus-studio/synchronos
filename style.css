@@ -140,3 +140,11 @@ code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
 .screen .btn[disabled]{opacity:.4}
 @media (max-width:560px){.who{display:none}}
 body[data-view=screens] #btnReset{display:none}
+
+/* ---------- voir mes cartes (maintenir) ---------- */
+.holdBtn{position:absolute;left:0;bottom:0;z-index:120;padding:9px 14px;border-radius:999px;border:1px solid rgba(243,220,154,.5);background:rgba(10,18,38,.88);
+  color:var(--gold2,#f3dc9a);font:600 13px system-ui,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+.holdBtn:active,.stage.peek .holdBtn{background:#d4aa52;color:#1a1204}
+.stage.peek .card:not(.mine){opacity:.4;filter:saturate(.6)}
+.card.mine{z-index:90 !important;filter:drop-shadow(0 0 7px #ffe08a) drop-shadow(0 0 14px rgba(255,214,102,.75))}
+.card.mine::before{content:"";position:absolute;inset:-3px;border:2px solid #ffe08a;border-radius:9px;z-index:5;pointer-events:none}

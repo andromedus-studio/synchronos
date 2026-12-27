@@ -25,6 +25,7 @@ const state = {
   net: null,                    // { code, isHost, lob } en ligne
 };
 
+const mineIdx = () => (state.mode === 'online' ? state.me : state.cur);
 const isOnline = () => state.mode === 'online';
 const myTurn = () => !isOnline() || (state.phase === 'pose' && state.cur === state.me);
 const stage = $('#stage'), panel = $('#panel');
@@ -50,7 +51,15 @@ function buildStage() {
   const layer = el('div'); layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   stage.append(layer);
   q.forEach((x) => stage.append(x.hit));
-  parts = { clock, svg, needle, q, layer };
+  const hold = el('button', 'holdBtn', '👁 Maintenir pour voir mes cartes'); hold.type = 'button';
+  const setPeek = (v) => { if (state.peek !== v) { state.peek = v; renderStage(); } };
+  hold.addEventListener('pointerdown', (ev) => { ev.preventDefault(); try { hold.setPointerCapture(ev.pointerId); } catch (_) {} setPeek(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach((t) => hold.addEventListener(t, () => setPeek(false)));
+  hold.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  hold.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); setPeek(true); } });
+  hold.addEventListener('keyup', () => setPeek(false));
+  stage.append(hold);
+  parts = { clock, svg, needle, q, layer, hold };
   cardEls.clear();
 }
 
@@ -73,7 +82,8 @@ function cardCenter(g, qi, idx, n) {
   const rmax = Math.min(
     (g.S / 2 - g.cw / 2 - 3) / Math.max(Math.abs(u.x), 1e-6),
     (g.S / 2 - g.ch / 2 - 3) / Math.max(Math.abs(u.y), 1e-6));
-  const off = n > 1 ? Math.min(g.ch * 0.46, Math.max(0, rmax - g.r0) / (n - 1)) : 0;
+  const ext = g.cw * Math.abs(u.x) + g.ch * Math.abs(u.y);          // épaisseur de la carte le long de la direction
+  const off = n > 1 ? Math.min(g.ch * 0.46, ext * 0.5, Math.max(0, rmax - g.r0) / (n - 1)) : 0;
   const r = g.r0 + idx * off;
   return { x: g.c + u.x * r, y: g.c + u.y * r };
 }
@@ -158,10 +168,12 @@ function renderStage() {
   });
 
   const per = Array.from({ length: QUARTERS }, () => []);
-  state.placements.slice().sort((a, b) => a.order - b.order).forEach((p) => per[p.quarter].push({ card: p.card, faceUp: p.faceUp, key: p.card.id }));
-  if (state.pending) per[state.pending.quarter].push({ card: state.cards[state.pending.cardId] || cardFromId(state.pending.cardId), faceUp: state.pendingFace, key: 'ghost', ghost: true });
+  state.placements.slice().sort((a, b) => a.order - b.order).forEach((p) => per[p.quarter].push({ card: p.card, faceUp: p.faceUp, key: p.card.id, owner: p.owner }));
+  if (state.pending) per[state.pending.quarter].push({ card: state.cards[state.pending.cardId] || cardFromId(state.pending.cardId), faceUp: state.pendingFace, key: 'ghost', ghost: true, owner: mineIdx() });
 
   const canAct = state.phase === 'pose' && !!state.selected && myTurn();
+  const peek = state.peek && (state.phase === 'pose' || state.phase === 'discussion') && (state.mode === 'online' || !state.cover || state.handShown);
+  stage.classList.toggle('peek', !!peek);
   const alive = new Set();
   for (let qi = 0; qi < QUARTERS; qi++) {
     const u = unit(qi), items = per[qi], n = items.length, Q = q[qi];
@@ -199,7 +211,9 @@ function renderStage() {
       if (back.getAttribute('src') !== backSrc(it.card.color)) back.src = backSrc(it.card.color);
       if (front.getAttribute('src') !== frontSrc(it.card)) { front.src = frontSrc(it.card); front.alt = cardLabel(it.card); }
       e.classList.toggle('pend', !!it.ghost);
-      e.classList.toggle('up', !!(it.faceUp || state.revealed.has(it.card.id)));
+      const isMine = !!peek && it.owner === mineIdx();
+      e.classList.toggle('mine', isMine);
+      e.classList.toggle('up', !!(it.faceUp || state.revealed.has(it.card.id) || isMine));
       e.classList.toggle('bad', state.phase === 'result' && !!state.badQuarters?.has(qi));
       const c = cardCenter(g, qi, idx, n);
       placeBox(e, c.x, c.y, g.cw, g.ch);
