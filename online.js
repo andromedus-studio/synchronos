@@ -1,0 +1,237 @@
+/* Synchronos — écrans (titre, création, liste, salle d'attente) et actions réseau.
+   Dépend de : engine.js, net.js, game.js (state, syncGame, startLocal…). */
+const Online = (() => {
+  const BASE = 'synchronos/lobbies';
+  const db = Net.db, uid = Net.uid, screens = $('#screens');
+  const KEY = 'synchronos:pseudo';
+  let pseudo = ''; try { pseudo = localStorage.getItem(KEY) || ''; } catch { /* stockage indisponible */ }
+  let code = null, unsubLob = null, unsubList = null, flash = '';
+  const form = { name: '', max: 4, rappel: 2, levels: LEVELS.map((l) => l.id) };
+
+  const setView = (v) => { document.body.dataset.view = v; $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
+  const stopList = () => { unsubList?.(); unsubList = null; };
+  function show(html, cls = '') { stopList(); screens.innerHTML = `<div class="screen ${cls}">${html}</div>`; setView('screens'); }
+  const savePseudo = (v) => { pseudo = v.trim().slice(0, 16); try { localStorage.setItem(KEY, pseudo); } catch { /* ignoré */ } };
+  const levelNames = (ids) => arr(ids).map((id) => esc(levelById(id).title)).join(' · ');
+  const sortedPlayers = (pm) => Object.entries(pm || {}).map(([u, p]) => ({ uid: u, ...p })).sort((a, b) => a.joinedAt - b.joinedAt || (a.uid < b.uid ? -1 : 1));
+  const seg = (k, vals, cur) => `<span class="seg">${vals.map((v) => `<button data-n="form" data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}">${v}</button>`).join('')}</span>`;
+  const note = () => flash ? `<div class="warn">${esc(flash)}</div>` : '';
+
+  /* ---------- Titre ---------- */
+  function showTitle(msg) {
+    teardown(); flash = msg || '';
+    const fb = Net.mode === 'firebase';
+    show(`
+      <div class="hero"><img class="heroClock" src="img/clock_face.webp" alt=""><img class="heroNeedle" src="img/needle.webp" alt=""></div>
+      <h1>Synchronos</h1>
+      <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
+      <div class="box">
+        ${note()}
+        <label class="lab" for="pseudo">Ton pseudo</label>
+        <input id="pseudo" maxlength="16" autocomplete="off" placeholder="Choisis un pseudo" value="${esc(pseudo)}">
+        <button class="btn" data-n="create" ${pseudo.length < 2 ? 'disabled' : ''}>Créer un salon</button>
+        <button class="btn" data-n="browse" ${pseudo.length < 2 ? 'disabled' : ''}>Rejoindre un salon</button>
+        <button class="btn alt" data-n="local">Partie locale (test sur cet appareil)</button>
+        <p class="note">${fb ? 'Serveur Firebase actif : les salons sont visibles par tous les joueurs.'
+          : 'Mode test local : les salons ne sont visibles que dans les onglets de <b>ce navigateur</b>. Pour jouer à distance, renseigne <code>firebase-config.js</code> et héberge la page (GitHub Pages).'}</p>
+      </div>`, 'title');
+  }
+
+  /* ---------- Création ---------- */
+  function showCreate() {
+    if (!form.name) form.name = `Salon de ${pseudo}`;
+    show(`
+      <button class="back" data-n="title">← Retour</button>
+      <h2>Créer un salon</h2>
+      <div class="box">
+        <label class="lab" for="rname">Nom du salon</label>
+        <input id="rname" maxlength="30" value="${esc(form.name)}">
+        <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
+        <div class="field"><span>Cartes face visible <small class="dim">(jeton Rappel)</small></span>${seg('rappel', [1, 2, 3], form.rappel)}</div>
+        <div><h3>Pendules à faire</h3>
+          ${LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${form.levels.includes(l.id) ? 'checked' : ''}> ${esc(l.title)}</label>`).join('')}
+          <p class="dim" style="font-size:12px;margin:4px 0 0">D’autres horloges arriveront avec les prochains niveaux.</p></div>
+        <button class="btn" data-n="open">Ouvrir le salon</button>
+      </div>`, 'create');
+  }
+
+  async function openLobby() {
+    const levels = LEVELS.map((l) => l.id).filter((id) => form.levels.includes(id));
+    if (!levels.length) { flash = 'Choisis au moins une pendule.'; return showCreate(); }
+    const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+    const now = Net.now();
+    await db.set(`${BASE}/${c}`, {
+      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, rappel: form.rappel, levels, status: 'waiting', createdAt: now, updatedAt: now },
+      players: { [uid]: { name: pseudo, joinedAt: now } },
+    });
+    db.onDisconnectRemove(`${BASE}/${c}`);
+    enter(c, true);
+  }
+
+  /* ---------- Liste des salons ---------- */
+  function showBrowse() {
+    show(`<button class="back" data-n="title">← Retour</button><h2>Rejoindre un salon</h2>${note()}<div id="lobbyList" class="list"><p class="dim">Recherche des salons…</p></div>`, 'browse');
+    flash = '';
+    unsubList = db.on(BASE, (all) => {
+      const box = $('#lobbyList'); if (!box) return;
+      const now = Net.now();
+      const rows = Object.entries(all || {}).filter(([, l]) => l && l.meta && l.meta.status === 'waiting' && now - l.meta.updatedAt < 6 * 3600e3)
+        .sort((a, b) => b[1].meta.createdAt - a[1].meta.createdAt);
+      box.innerHTML = rows.length ? rows.map(([c, l]) => {
+        const pl = sortedPlayers(l.players), full = pl.length >= l.meta.maxPlayers;
+        return `<div class="lobby">
+          <div class="lh"><b>${esc(l.meta.name)}</b><span class="dim">code ${esc(c)}</span></div>
+          <div class="dim">Hôte : ${esc(l.meta.hostName)} · Joueurs ${pl.length}/${l.meta.maxPlayers} : ${pl.map((p) => esc(p.name)).join(', ')}</div>
+          <div class="dim">Pendules : ${levelNames(l.meta.levels)} · Cartes face visible : ${l.meta.rappel}</div>
+          <button class="btn" data-n="join" data-c="${esc(c)}" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'Rejoindre'}</button></div>`;
+      }).join('') : `<p class="dim">Aucun salon ouvert pour l’instant. Demande à un ami d’en créer un, ou crée le tien.</p>`;
+    });
+  }
+
+  async function join(c) {
+    const lob = await db.get(`${BASE}/${c}`);
+    if (!lob || !lob.meta || lob.meta.status !== 'waiting') { flash = 'Ce salon n’est plus disponible.'; return showBrowse(); }
+    const r = await db.tx(`${BASE}/${c}/players`, (cur) => {
+      cur = cur || {};
+      if (cur[uid]) return cur;
+      if (Object.keys(cur).length >= lob.meta.maxPlayers) return undefined;
+      let name = pseudo, i = 2; const taken = new Set(Object.values(cur).map((p) => p.name));
+      while (taken.has(name)) name = `${pseudo} ${i++}`;
+      cur[uid] = { name, joinedAt: Net.now() }; return cur;
+    });
+    if (!r.committed && !(r.value && r.value[uid])) { flash = 'Ce salon est complet.'; return showBrowse(); }
+    db.onDisconnectRemove(`${BASE}/${c}/players/${uid}`);
+    enter(c, false);
+  }
+
+  /* ---------- Salle d'attente ---------- */
+  function enter(c, host) {
+    code = c; state.mode = 'online'; state.net = { code: c, isHost: host, lob: null, broken: false, levelIdx: 0 };
+    unsubLob?.(); unsubLob = db.on(`${BASE}/${c}`, onLobby);
+  }
+
+  function onLobby(lob) {
+    if (!code) return;
+    if (!lob || !lob.meta) { const host = state.net?.isHost; showTitle(host ? '' : 'Le salon a été fermé par l’hôte.'); return; }
+    if (!(lob.players || {})[uid]) { showTitle('Tu n’es plus dans ce salon.'); return; }
+    lob.meta.levelsArr = arr(lob.meta.levels);
+    state.net.lob = lob;
+    if (lob.meta.status === 'playing' && lob.game) { if (document.body.dataset.view !== 'game') setView('game'); syncGame(lob); return; }
+    renderRoom(lob);
+  }
+
+  function renderRoom(lob) {
+    const m = lob.meta, pl = sortedPlayers(lob.players), host = state.net.isHost;
+    show(`
+      <h2>${esc(m.name)}</h2>
+      <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
+      <div class="box">
+        <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
+        <div class="field"><span>Pendules</span><b>${levelNames(m.levels)}</b></div>
+        <div class="field"><span>Cartes face visible</span><b>${m.rappel}</b></div>
+        <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
+          <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
+            ${host && p.uid !== uid ? `<button class="ghost" data-n="kick" data-u="${esc(p.uid)}">Retirer</button>` : ''}</li>`).join('')}</ul></div>
+        ${host ? `<button class="btn" data-n="start" ${pl.length < 2 ? 'disabled' : ''}>Valider et lancer la partie</button>
+                  ${pl.length < 2 ? '<p class="dim" style="margin:0">Il faut au moins 2 joueurs.</p>' : ''}`
+               : '<p class="dim">L’hôte va valider la partie…</p>'}
+        <button class="btn alt" data-n="leave">${host ? 'Fermer le salon' : 'Quitter le salon'}</button>
+      </div>`, 'room');
+  }
+
+  async function startGame() {
+    const lob = state.net.lob, order = sortedPlayers(lob.players).map((p) => p.uid);
+    if (order.length < 2) return;
+    const base = `${BASE}/${code}`;
+    await db.update(base, { game: newGameNode(order, arr(lob.meta.levels)[0], 1, 0), 'meta/status': 'playing', 'meta/updatedAt': Net.now() });
+  }
+
+  /* ---------- Actions de jeu (transactions sur le nœud « game ») ---------- */
+  const gamePath = () => `${BASE}/${code}/game`;
+
+  function claimStart() {
+    return db.tx(gamePath(), (g) => {
+      if (!g || g.phase !== 'discussion' || g.starter) return undefined;
+      g.starter = uid; g.turn = uid; g.phase = 'pose'; return g;
+    });
+  }
+
+  function playCard(cardId, q, faceUp) {
+    const rappel = state.net.lob.meta.rappel;
+    return db.tx(gamePath(), (g) => {
+      if (!g || g.phase !== 'pose' || g.turn !== uid) return undefined;
+      const hand = arr((g.hands || {})[uid]);
+      if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
+      const order = arr(g.order);
+      if (faceUp && (g.faceUsed || 0) >= rappel + (g.bonus || 0)) faceUp = false;
+      g.hands = g.hands || {}; g.reserve = g.reserve || {}; g.played = g.played || {};
+      g.hands[uid] = hand.filter((id) => id !== cardId);
+      g.placements = arr(g.placements);
+      g.placements.push({ id: cardId, q, f: faceUp ? 1 : 0, u: uid, o: g.placements.length + 1 });
+      if (faceUp) g.faceUsed = (g.faceUsed || 0) + 1;
+      g.played[uid] = (g.played[uid] || 0) + 1;
+      if (order.length === 2 && !g.lotB && order.every((u) => (g.played[u] || 0) >= 2)) {
+        order.forEach((u) => { g.hands[u] = arr(g.hands[u]).concat(arr(g.reserve[u])); g.reserve[u] = []; }); g.lotB = true;
+      }
+      if (g.placements.length >= 12) {
+        const ev = evaluate(levelById(g.levelId), g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
+        g.phase = 'resolution'; g.turn = null; g.success = ev.success;
+        g.bonus = ev.success ? 0 : Math.min(3, (g.bonus || 0) + 1);
+      } else {
+        const i = order.indexOf(uid);
+        for (let k = 1; k <= order.length; k++) { const u = order[(i + k) % order.length]; if (arr(g.hands[u]).length) { g.turn = u; break; } }
+      }
+      return g;
+    });
+  }
+
+  async function retry(nextLevel) {
+    const N = state.net, g = N.lob.game, lv = arr(N.lob.meta.levels);
+    const node = nextLevel ? newGameNode(arr(g.order), lv[N.levelIdx + 1], 1, 0)
+      : newGameNode(arr(g.order), g.levelId, (g.attempt || 1) + 1, g.success ? 0 : g.bonus || 0);
+    await db.set(gamePath(), node);
+  }
+
+  /* ---------- Sortie ---------- */
+  function teardown() {
+    unsubLob?.(); unsubLob = null; code = null;
+    state.net = null; state.mode = 'local'; state.runId++; state.key = null; state.phase = 'setup';
+  }
+  async function leave() {
+    const c = code, host = state.net?.isHost;
+    teardown();
+    try { if (c) await db.remove(host ? `${BASE}/${c}` : `${BASE}/${c}/players/${uid}`); } catch { /* le salon peut déjà avoir disparu */ }
+    showTitle();
+  }
+
+  /* ---------- Événements ---------- */
+  screens.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-n]'); if (!b || b.disabled || b.tagName === 'INPUT') return;
+    const n = b.dataset.n;
+    if (n === 'create') { flash = ''; showCreate(); }
+    else if (n === 'browse') showBrowse();
+    else if (n === 'local') startLocal();
+    else if (n === 'title') showTitle();
+    else if (n === 'form') { form[b.dataset.k] = +b.dataset.v; showCreate(); }
+    else if (n === 'open') openLobby();
+    else if (n === 'join') join(b.dataset.c);
+    else if (n === 'start') startGame();
+    else if (n === 'kick') db.remove(`${BASE}/${code}/players/${b.dataset.u}`);
+    else if (n === 'leave') leave();
+  });
+  screens.addEventListener('input', (e) => {
+    if (e.target.id === 'pseudo') {
+      savePseudo(e.target.value); $('#who').textContent = pseudo ? '👤 ' + pseudo : '';
+      screens.querySelectorAll('[data-n=create],[data-n=browse]').forEach((x) => (x.disabled = pseudo.length < 2));
+    }
+    if (e.target.id === 'rname') form.name = e.target.value;
+  });
+  screens.addEventListener('change', (e) => {
+    if (e.target.dataset.n === 'lvl') {
+      form.levels = [...screens.querySelectorAll('[data-n=lvl]:checked')].map((x) => x.value);
+    }
+  });
+
+  return { showTitle, leave, claimStart, playCard, retry };
+})();
+Online.showTitle();

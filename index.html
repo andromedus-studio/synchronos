@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synchronos — Take Time · Éveil I, horloge 1</title>
+<meta name="claude:search" content="Adaptation fan-made, jouable dans le navigateur, du jeu coopératif de cartes Take Time. On pose des cartes Solaires et Lunaires autour d'une horloge à six quartiers, puis on les révèle dans le sens horaire pour voir si les valeurs croissent. Niveau 1 (Éveil, horloge 1), style or sur fond nuit étoilée. Aussi appelé Synchronos. On crée ou rejoint un salon avec un pseudo, puis on joue à tour de rôle.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="screens">
+<header class="top">
+  <div class="brand"><b>Synchronos</b><span>fan-made · d'après Take Time</span></div>
+  <div class="lvl" id="lvlTitle"></div>
+  <span class="who" id="who"></span>
+  <button class="ghost" id="btnReset" hidden>Menu</button>
+</header>
+
+<div id="screens"></div>
+
+<main class="layout">
+  <section class="stageWrap" id="stageWrap">
+    <div class="stage" id="stage"></div>
+  </section>
+  <aside class="panel" id="panel"></aside>
+</main>
+
+<script src="firebase-config.js"></script>
+<script src="engine.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+<script src="online.js"></script>
+</body>
+</html>
