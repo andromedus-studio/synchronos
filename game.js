@@ -5,8 +5,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pad2 = (n) => String(n).padStart(2, '0');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const frontSrc = (c) => `img/card_${c.color}_${pad2(c.value)}.webp`;
-const backSrc = (color) => `img/card_back_${color}.webp`;
+const frontSrc = (c) => `card_${c.color}_${pad2(c.value)}.webp`;
+const backSrc = (color) => `card_back_${color}.webp`;
 const cardLabel = (c) => `${COLOR_GLYPH[c.color]} ${c.value}`;
 
 /* Aiguille (needle.webp 189×598) : pivot = boucle, à 49,8 % / 80,1 % */
@@ -34,9 +34,9 @@ let parts = null;
 /* =============================  PLATEAU  ============================= */
 function buildStage() {
   stage.innerHTML = '';
-  const clock = el('img', 'clockImg'); clock.src = 'img/clock_face.webp'; clock.alt = 'Horloge';
+  const clock = el('img', 'clockImg'); clock.src = 'clock_face.webp'; clock.alt = 'Horloge';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sectors');
-  const needle = el('img', 'needle'); needle.src = 'img/needle.webp'; needle.alt = 'Aiguille';
+  const needle = el('img', 'needle'); needle.src = 'needle.webp'; needle.alt = 'Aiguille';
   stage.append(clock, svg, needle);
   const q = [];
   for (let i = 0; i < QUARTERS; i++) {

@@ -22,7 +22,7 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
-      <div class="hero"><img class="heroClock" src="img/clock_face.webp" alt=""><img class="heroNeedle" src="img/needle.webp" alt=""></div>
+      <div class="hero"><img class="heroClock" src="clock_face.webp" alt=""><img class="heroNeedle" src="needle.webp" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
       <div class="box">
