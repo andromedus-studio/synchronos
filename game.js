@@ -620,6 +620,7 @@ async function runResolution(demo) {
   }
   state.active = null; state.needleAngle = needleRest() + 360; renderStage(); await sleep(900); if (!alive()) return;
   Sfx.stop();
+  if (!demo && ev.success) Progress.complete(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
   renderAll();
@@ -654,6 +655,8 @@ function syncGame(lob) {
   }));
   state.nPlayers = order.length; state.me = order.indexOf(Net.uid);
   state.cur = g.turn ? order.indexOf(g.turn) : -1;
+  // enregistré dès la réception : compte aussi chez un ami, même si l'hôte relance avant la fin de l'animation
+  if (g.phase === 'resolution' && g.success && state.me >= 0) Progress.complete(g.levelId);
   state.cards = {}; state.players.forEach((p) => [...p.hand, ...p.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = arr(g.placements).map((p) => { const card = cardFromId(p.id); state.cards[card.id] = card; return { card, quarter: p.q, order: p.o, faceUp: !!p.f, owner: order.indexOf(p.u) }; });
   if (state.selected && !(state.players[state.me]?.hand || []).some((c) => c.id === state.selected)) state.selected = state.pending = null;
@@ -727,9 +730,9 @@ panel.addEventListener('pointerdown', (e) => {
 ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach((t) => panel.addEventListener(t, (e) => { if (t === 'pointermove' && e.buttons === 0 && e.pointerType === 'mouse') return; if (t === 'pointermove') return; lpCancel(); }));
 panel.addEventListener('contextmenu', (e) => { if (e.target.closest('.hc')) e.preventDefault(); });
 
-function startLocal() {
+function startLocal(levelId) {
   state.mode = 'local'; state.net = null; state.phase = 'setup'; state.placements = []; state.players = [];
-  state.level = LEVELS[0]; state.needle = state.level.needle; state.offset = 30; state.key = null;
+  state.level = levelById(levelId); state.needle = state.level.needle; state.offset = 30; state.key = null;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
 function goMenu() { Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }

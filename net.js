@@ -64,7 +64,7 @@ const Net = (() => {
     async _init() {
       const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
       const [A, D] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-database.js')]);
-      this.D = D; this.rdb = D.getDatabase(A.initializeApp(this.cfg));
+      this.D = D; this.app = A.initializeApp(this.cfg); this.rdb = D.getDatabase(this.app);
     }
     _r(p) { return this.D.ref(this.rdb, p); }
     async get(p) { await this.ready; return (await this.D.get(this._r(p))).val(); }

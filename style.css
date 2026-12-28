@@ -253,3 +253,16 @@ body[data-view=screens] #btnReset{display:none}
   .stage{width:min(100cqw,calc(100cqh - 74px));height:min(100cqw,calc(100cqh - 74px))}
   .poseBar span{color:var(--gold2)}
 }
+
+/* ---------- chapitres et progression ---------- */
+.chapter{background:rgba(10,15,34,.72);border:1px solid var(--line);border-radius:12px;padding:12px}
+.chapter.full{border-color:var(--ok)}
+.chHead{display:flex;justify-content:space-between;gap:10px;font:700 15px Georgia,serif;color:var(--gold2);margin-bottom:8px}
+.clocks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.clockTile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 2px;border-radius:10px;border:1.5px solid var(--gold);background:rgba(217,180,91,.12)}
+.clockTile .num{font:700 20px Georgia,serif;color:var(--gold2)}
+.clockTile small{font-size:11px}
+.clockTile.done{border-color:var(--ok);background:rgba(127,212,154,.14)}
+.clockTile.done small{color:var(--ok);font-weight:700}
+.clockTile:disabled{opacity:.38;border-style:dashed;cursor:default}
+.tick{color:var(--ok)}

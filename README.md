@@ -17,6 +17,12 @@ les salons sont synchronisés entre onglets (BroadcastChannel). Aucun réglage n
       "lobbies": {
         ".read": true,
         "$code": { ".write": true }
+      },
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
       }
     }
   }
@@ -35,11 +41,16 @@ window.SYNCHRONOS_FIREBASE = {
 
 5. Pousse le dossier sur GitHub et active **GitHub Pages** (branche `main`, racine). Chaque joueur ouvre l'URL, choisit un pseudo, crée ou rejoint un salon.
 
-Pas d'authentification : chaque onglet reçoit un identifiant aléatoire. Les règles ci-dessus sont ouvertes (suffisant entre amis) ;
+Salons sans authentification : chaque onglet reçoit un identifiant aléatoire. Les règles ci-dessus sont ouvertes (suffisant entre amis) ;
 l'état des mains est dans la base, donc un joueur très motivé pourrait le lire avec les outils du navigateur.
+
+## Compte Google (sauvegarde de la progression)
+1. Console Firebase → *Authentication* → *Commencer* → *Sign-in method* → activer **Google**.
+2. *Authentication* → *Settings* → *Domaines autorisés* → ajouter `andromedus-studio.github.io`.
+3. Publier les règles ci-dessus (nœud `users` : chacun ne lit et n'écrit que sa progression).
 
 ## Ajouter un niveau
 Les niveaux sont des données dans `engine.js` (`LEVELS`) : quartier de départ de l'aiguille, plafond 24 ou ∞, règles par quartier **comptées depuis l'aiguille**.
 
 ## Fichiers
-`index.html` · `style.css` · `engine.js` (règles, donne, résolution) · `net.js` (Firebase / salon local) · `game.js` (plateau + jeu) · `online.js` (écrans, salons, actions) · `firebase-config.js` · `img/`
+`index.html` · `style.css` · `engine.js` (règles, donne, résolution) · `net.js` (Firebase / salon local) · `game.js` (plateau + jeu) · `online.js` (écrans, salons, actions) · `progress.js` (progression, compte Google) · `firebase-config.js` · `img/`

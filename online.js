@@ -17,6 +17,45 @@ const Online = (() => {
   const seg = (k, vals, cur) => `<span class="seg">${vals.map((v) => `<button data-n="form" data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}">${v}</button>`).join('')}</span>`;
   const note = () => flash ? `<div class="warn">${esc(flash)}</div>` : '';
 
+  /* ---------- Compte et progression ---------- */
+  function accountHtml() {
+    const u = Progress.user;
+    const body = u
+      ? `<div class="field"><span>☁️ ${esc(u.displayName || u.email || 'Compte Google')}<br><small class="dim">${Progress.syncing ? 'Synchronisation…' : 'Progression sauvegardée sur ton compte'}</small></span><button class="ghost" data-n="logout">Déconnexion</button></div>`
+      : Net.mode === 'firebase'
+        ? `<button class="btn alt" data-n="login" ${Progress.available ? '' : 'disabled'}>Se connecter avec Google</button><p class="note">Sans compte, la progression reste sur cet appareil.</p>`
+        : '<p class="note">Progression sauvegardée sur cet appareil.</p>';
+    return body + (Progress.error ? `<div class="warn">${esc(Progress.error)}</div>` : '');
+  }
+  const countLabel = () => `Chapitres et horloges · ${Progress.count()}/${Progress.total}`;
+
+  /* ---------- Chapitres ---------- */
+  function chaptersHtml() {
+    return CHAPTERS.map((ch) => {
+      const n = ch.clocks.filter((id) => Progress.isDone(id)).length;
+      return `<section class="chapter ${n === 4 ? 'full' : ''}">
+        <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
+        <div class="clocks">${ch.clocks.map((id, i) => {
+          const ready = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id);
+          return `<button class="clockTile ${ok ? 'done' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
+            <span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : ready ? 'Jouer' : 'À venir'}</small></button>`;
+        }).join('')}</div></section>`;
+    }).join('');
+  }
+  function showChapters() {
+    show(`<button class="back" data-n="title">← Retour</button><h2>Chapitres et horloges</h2>
+      <p class="dim" id="progCount">${Progress.count()} / ${Progress.total} horloges réussies</p>
+      <p class="note">Toucher une horloge lance une partie sur cet appareil. Pour jouer à distance, crée un salon.</p>
+      <div id="chapterList" class="list">${chaptersHtml()}</div>`, 'chapters');
+  }
+
+  /* mise à jour ciblée (sans recréer l'écran, pour ne pas couper la saisie du pseudo) */
+  Progress.onChange(() => {
+    const set = (sel, html) => { const e = $(sel); if (e) e.innerHTML = html; };
+    set('#account', accountHtml()); set('#btnChapters', countLabel());
+    set('#chapterList', chaptersHtml()); set('#progCount', `${Progress.count()} / ${Progress.total} horloges réussies`);
+  });
+
   /* ---------- Titre ---------- */
   function showTitle(msg) {
     teardown(); flash = msg || '';
@@ -25,6 +64,8 @@ const Online = (() => {
       <div class="hero"><img class="heroClock" src="clock_face.webp" alt=""><img class="heroNeedle" src="needle.webp" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
+      <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
+      <div class="box" id="account">${accountHtml()}</div>
       <div class="box">
         ${note()}
         <label class="lab" for="pseudo">Ton pseudo</label>
@@ -48,7 +89,7 @@ const Online = (() => {
         <input id="rname" maxlength="30" value="${esc(form.name)}">
         <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
         <div><h3>Pendules à faire</h3>
-          ${LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${form.levels.includes(l.id) ? 'checked' : ''}> ${esc(l.title)}</label>`).join('')}
+          ${LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${form.levels.includes(l.id) ? 'checked' : ''}> ${esc(l.title)}${Progress.isDone(l.id) ? ' <b class="tick">✓</b>' : ''}</label>`).join('')}
           <p class="dim" style="font-size:12px;margin:4px 0 0">D’autres horloges arriveront avec les prochains niveaux.</p></div>
         <button class="btn" data-n="open">Ouvrir le salon</button>
       </div>`, 'create');
@@ -208,6 +249,10 @@ const Online = (() => {
     if (n === 'create') { flash = ''; showCreate(); }
     else if (n === 'browse') showBrowse();
     else if (n === 'local') startLocal();
+    else if (n === 'chapters') showChapters();
+    else if (n === 'play') startLocal(b.dataset.id);
+    else if (n === 'login') Progress.login();
+    else if (n === 'logout') Progress.logout();
     else if (n === 'title') showTitle();
     else if (n === 'form') { form[b.dataset.k] = +b.dataset.v; showCreate(); }
     else if (n === 'open') openLobby();
