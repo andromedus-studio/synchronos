@@ -61,7 +61,7 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
-      <div class="hero"><img class="heroClock" src="clock_face.webp" alt=""><img class="heroNeedle" src="needle.webp" alt=""></div>
+      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.webp" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
       <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>

@@ -266,3 +266,5 @@ body[data-view=screens] #btnReset{display:none}
 .clockTile.done small{color:var(--ok);font-weight:700}
 .clockTile:disabled{opacity:.38;border-style:dashed;cursor:default}
 .tick{color:var(--ok)}
+
+.sandMsg{position:fixed;inset:0;width:100vw;height:100vh;z-index:950;pointer-events:none}

@@ -251,9 +251,9 @@ const unit = (qi) => ({ x: Math.sin(rad(ang(qi))), y: -Math.cos(rad(ang(qi))) })
 
 function geom() {
   const S = stage.clientWidth;
-  const mob = S < 560, D = S * (mob ? 0.31 : 0.40), R = D / 2;
+  const mob = S < 560, D = S * (mob ? 0.40 : 0.44), R = D / 2;
   const ch = S * 0.165, cw = (ch * 240) / 440;
-  const gap = Math.max(24, S * (mob ? 0.108 : 0.05));
+  const gap = Math.max(26, S * (mob ? 0.075 : 0.05));
   return { S, c: S / 2, D, R, cw, ch, gap, mob, r0: R + gap + ch / 2 };
 }
 
@@ -289,47 +289,21 @@ function renderStage() {
   gearOut.setAttribute('width', g.S); gearOut.setAttribute('height', g.S); gearOut.setAttribute('viewBox', `0 0 ${g.S} ${g.S}`);
   clock.style.display = 'none';
   const R = g.R, pt = (r, d) => [R + r * Math.sin(rad(d)), R - r * Math.cos(rad(d))], f = (n) => n.toFixed(1);
-  let s = `<defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbeab0"/><stop offset=".45" stop-color="#d4aa52"/><stop offset="1" stop-color="#8f6d28"/></linearGradient>
-    <linearGradient id="marble" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9cfd0"/><stop offset=".55" stop-color="#8ea9ac"/><stop offset="1" stop-color="#5f7d83"/></linearGradient>
-    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d3550"/><stop offset="1" stop-color="#0a5656"/></linearGradient>
-    <linearGradient id="skyUnused" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2f6e"/><stop offset=".5" stop-color="#7f6cae"/><stop offset="1" stop-color="#d8bd9a"/></linearGradient>
-    <radialGradient id="inner" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#1d3158"/><stop offset=".6" stop-color="#101d3c"/><stop offset="1" stop-color="#091226"/></radialGradient>
-    <clipPath id="face"><circle cx="${R}" cy="${R}" r="${R * 0.63}"/></clipPath>
-    <filter id="cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".5"/></filter></defs>`;
-  // plateau marbré (anneau clair), cranté entre les secteurs
-  s += `<circle cx="${R}" cy="${R}" r="${R * 0.975}" fill="url(#marble)" stroke="#9fc3c4" stroke-width="1.5" filter="url(#cs)"/>`;
-  for (let i = 0; i < 12; i++) {                      // 12 segments de marbre
-    const d = i * 30, [x1, y1] = pt(R * 0.78, d), [x2, y2] = pt(R * 0.975, d);
-    s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#8fb5b7" stroke-width="1.3"/>`;
-    const [cx, cy] = pt(R * 0.88, d + 15); s += `<path d="M${f(cx)} ${f(cy - R * 0.035)} L${f(cx + R * 0.02)} ${f(cy)} L${f(cx)} ${f(cy + R * 0.035)} L${f(cx - R * 0.02)} ${f(cy)}Z" fill="none" stroke="url(#gold)" stroke-width="1.2" transform="rotate(${d + 15} ${f(cx)} ${f(cy)})"/>`;
-  }
-  // anneau bleu-vert étoilé
-  s += `<circle cx="${R}" cy="${R}" r="${R * 0.705}" fill="none" stroke="url(#sea)" stroke-width="${R * 0.15}"/>`;
-  for (let i = 0; i < 46; i++) { const [x, y] = pt(R * (0.66 + ((i * 37) % 10) * 0.008), i * 7.83 + 3); s += `<circle cx="${f(x)}" cy="${f(y)}" r="${i % 5 ? 0.9 : 1.6}" fill="#f6e3a6" opacity=".75"/>`; }
-  s += `<circle cx="${R}" cy="${R}" r="${R * 0.78}" fill="none" stroke="url(#gold)" stroke-width="${Math.max(2, R * 0.016)}"/>`;
-  s += `<circle cx="${R}" cy="${R}" r="${R * 0.635}" fill="none" stroke="url(#gold)" stroke-width="${Math.max(2.5, R * 0.022)}"/>`;
-  // intérieur vidé : mécanisme sombre (les défis viennent s'y poser)
-  s += `<g clip-path="url(#face)"><rect width="${2 * R}" height="${2 * R}" fill="url(#inner)"/>`;
-  [0.52, 0.34, 0.16].forEach((k) => { s += `<circle cx="${R}" cy="${R}" r="${R * k}" fill="none" stroke="#f3dc9a" stroke-opacity=".10" stroke-width="1"/>`; });
-  s += `</g>`;
+  const s = clockArt(R);
   let t = '';
   // numéro du secteur (selon l'aiguille), sur le marbre
   for (let i = 0; i < QUARTERS; i++) {
     const [x, y] = pt(R * 0.875, ang(i)), nn = ((i - state.needle + QUARTERS) % QUARTERS) + 1;
-    t += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * 0.075)}" fill="#0d3550" stroke="url(#gold)" stroke-width="1.2"/><text x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="central" fill="#f3dc9a" font-family="Georgia,serif" font-weight="700" font-size="${f(R * 0.095)}">${nn}</text>`;
+    t += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * 0.075)}" fill="#1c100b" stroke="url(#brass)" stroke-width="1.2"/><text x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="central" fill="#f3dc9a" font-family="Georgia,serif" font-weight="700" font-size="${f(R * 0.095)}">${nn}</text>`;
   }
-  // séparateurs de secteurs + pointes dorées
+  // séparateurs de secteurs : fil de laiton et losange sur le boîtier
   for (let i = 0; i < QUARTERS; i++) {
-    const d = ang(i) + 30, [x1, y1] = pt(R * 0.2, d), [x2, y2] = pt(R * 0.63, d);
-    t += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="rgba(255,240,200,.35)" stroke-width="1.2"/>`;
-    const [a, b] = pt(R * 0.74, d), [c, e2] = pt(R * 1.0, d), [l1, l2] = pt(R * 0.84, d - 7), [r1, r2] = pt(R * 0.84, d + 7);
-    t += `<path d="M${f(a)} ${f(b)} L${f(l1)} ${f(l2)} L${f(c)} ${f(e2)} L${f(r1)} ${f(r2)}Z" fill="url(#gold)" stroke="#8f6d28" stroke-width="1"/>`;
-    t += `<path d="M${f(a)} ${f(b)} L${f(c)} ${f(e2)}" stroke="#fff6d0" stroke-width="1" opacity=".7"/>`;
+    const d = ang(i) + 30, [x1, y1] = pt(R * 0.2, d), [x2, y2] = pt(R * 0.73, d);
+    t += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#f7dfa0" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="1 4" stroke-linecap="round"/>`;
+    const [a, b] = pt(R * 0.75, d), [c, e2] = pt(R * 1.0, d), [l1, l2] = pt(R * 0.875, d - 4), [r1, r2] = pt(R * 0.875, d + 4);
+    t += `<path d="M${f(a)} ${f(b)} L${f(l1)} ${f(l2)} L${f(c)} ${f(e2)} L${f(r1)} ${f(r2)}Z" fill="url(#brass)" stroke="#3a2710" stroke-width="1"/>`;
   }
-  // médaillon central
-  t += `<circle cx="${R}" cy="${R}" r="${R * 0.115}" fill="url(#gold)" stroke="#7c5c1f" stroke-width="2"/><circle cx="${R}" cy="${R}" r="${R * 0.088}" fill="none" stroke="#fff3c4" stroke-width="1" opacity=".7"/>`;
-  t += `<text x="${R}" y="${R}" text-anchor="middle" dominant-baseline="central" fill="#6b4d17" font-family="Georgia,serif" font-weight="700" font-size="${f(R * 0.13)}">∞</text>`;
+  t += clockHub(R, lvl.noLimit);
   if (state.active != null)
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
@@ -360,11 +334,11 @@ function renderStage() {
     let o = GEAR_DEFS;
     for (let i = 0; i < QUARTERS; i++) {                          // 6 gros engrenages derrière le plateau, aux séparations des secteurs
       const d = ang(i) + 30;
-      o += gear(cx + R * 1.0 * Math.sin(rad(d)), cy - R * 1.0 * Math.cos(rad(d)), R * 0.23, 14, { dur: 46, dir: i % 2 ? -1 : 1, phase: i * 13 });
+      o += gear(cx + R * 1.0 * Math.sin(rad(d)), cy - R * 1.0 * Math.cos(rad(d)), R * 0.17, 12, { dur: 46, dir: i % 2 ? -1 : 1, phase: i * 13 });
     }
     gearOut.innerHTML = o;
-    const Ri = R, c = R, fo = { op: 0.55 };
-    gearIn.innerHTML = GEAR_DEFS + `<defs><clipPath id="faceIn"><circle cx="${c}" cy="${c}" r="${Ri * 0.63}"/></clipPath></defs><g clip-path="url(#faceIn)">`
+    const Ri = R, c = R, fo = { op: 0.2 };
+    gearIn.innerHTML = GEAR_DEFS + `<defs><clipPath id="faceIn"><circle cx="${c}" cy="${c}" r="${Ri * 0.73}"/></clipPath></defs><g clip-path="url(#faceIn)">`
       + gear(c - Ri * 0.3, c + Ri * 0.25, Ri * 0.34, 16, { ...fo, dur: 90, dir: 1 })
       + gear(c + Ri * 0.114, c - Ri * 0.097, Ri * 0.24, 11, { ...fo, dur: 62, dir: -1, phase: 12 })
       + gear(c + Ri * 0.32, c + Ri * 0.28, Ri * 0.22, 10, { ...fo, dur: 56, dir: 1, phase: 20 })
@@ -556,8 +530,17 @@ function renderPanel() {
   panel.innerHTML = h;
 }
 
+let turnShown = null;
+function announceTurn() {
+  if (state.phase !== 'pose' || state.net?.broken) { turnShown = null; return; }
+  if (state.cur < 0 || !myTurn() || (!isOnline() && state.cover && !state.handShown)) return;
+  const k = `${state.mode}|${state.attempts}|${state.placements.length}`;
+  if (k === turnShown) return;
+  turnShown = k; Sand.show('À ton tour');
+}
+
 function renderAll() {
-  if (state.phase !== 'resolution') Sfx.stop(); renderPanel(); renderStage(); }
+  if (state.phase !== 'resolution') Sfx.stop(); renderPanel(); renderStage(); announceTurn(); }
 
 /* =============================  DÉROULEMENT  ============================= */
 function resetBoard() {
@@ -678,7 +661,7 @@ panel.addEventListener('click', (e) => {
   else if (a === 'demo') runDemo();
   else if (a === 'starter') { state.starter = +v; renderPanel(); }
   else if (a === 'toPose') toPose();
-  else if (a === 'show') { state.handShown = true; renderPanel(); }
+  else if (a === 'show') { state.handShown = true; renderPanel(); announceTurn(); }
   else if (a === 'pick') { if (lp.fired) { lp.fired = false; return; } state.selected = state.selected === v ? null : v; state.pending = null; renderAll(); }
   else if (a === 'peekhand') { state.peekHand = state.peekHand === +v ? null : +v; renderPanel(); }
   else if (a === 'claim') Online.claimStart();
@@ -735,7 +718,7 @@ function startLocal(levelId) {
   state.level = levelById(levelId); state.needle = state.level.needle; state.offset = 30; state.key = null;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
-function goMenu() { Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
+function goMenu() { Sand.stop(); turnShown = null; Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
 $('#btnReset').addEventListener('click', goMenu);
 new ResizeObserver(() => renderStage()).observe(stage);
 buildBackground();
