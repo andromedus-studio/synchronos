@@ -137,7 +137,8 @@ function buildStage() {
   const needle = el('img', 'needle'); needle.src = 'needle.webp'; needle.alt = 'Aiguille';
   const mk = (cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', cls); return e; };
   const gearOut = mk('sectors gearsOut'), gearIn = mk('sectors gearsIn'), svgTop = mk('sectors');
-  stage.append(gearOut, clock, svg, gearIn, svgTop, needle);
+  const cones = mk('sectors cones'); cones.style.overflow = 'hidden';
+  stage.append(cones, gearOut, clock, svg, gearIn, svgTop, needle);
   const q = [];
   for (let i = 0; i < QUARTERS; i++) {
     const slot = el('div', 'slot', `<span>${i + 1}</span>`);
@@ -160,7 +161,7 @@ function buildStage() {
   const snd = el('button', 'sndBtn', Sfx.muted ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Son de la résolution';
   snd.addEventListener('click', () => { snd.textContent = Sfx.toggle() ? '🔇' : '🔊'; });
   stage.append(hold, snd);
-  parts = { clock, svg, svgTop, gearOut, gearIn, needle, q, layer, hold, gkey: '' };
+  parts = { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer, hold, gkey: '' };
   cardEls.clear();
 }
 
@@ -172,10 +173,10 @@ const unit = (qi) => ({ x: Math.sin(rad(ang(qi))), y: -Math.cos(rad(ang(qi))) })
 
 function geom() {
   const S = stage.clientWidth;
-  const D = S * 0.40, R = D / 2;
+  const mob = S < 560, D = S * (mob ? 0.33 : 0.40), R = D / 2;
   const ch = S * 0.165, cw = (ch * 240) / 440;
-  const gap = Math.max(24, S * 0.05);
-  return { S, c: S / 2, D, R, cw, ch, gap, r0: R + gap + ch / 2 };
+  const gap = Math.max(24, S * (mob ? 0.078 : 0.05));
+  return { S, c: S / 2, D, R, cw, ch, gap, mob, r0: R + gap + ch / 2 };
 }
 
 function cardCenter(g, qi, idx, n) {
@@ -200,7 +201,7 @@ function placeBox(e, x, y, w, h) { Object.assign(e.style, { left: x - w / 2 + 'p
 function renderStage() {
   if (!parts) buildStage();
   const g = geom(); if (!g.S) return;
-  const { clock, svg, svgTop, gearOut, gearIn, needle, q, layer } = parts;
+  const { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer } = parts;
   const lvl = state.level;
 
   Object.assign(clock.style, { left: g.c - g.R + 'px', top: g.c - g.R + 'px', width: g.D + 'px', height: g.D + 'px' });
@@ -255,6 +256,16 @@ function renderStage() {
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
   svg.innerHTML = s;
+  {
+    cones.setAttribute('width', g.S); cones.setAttribute('height', g.S); cones.setAttribute('viewBox', `0 0 ${g.S} ${g.S}`);
+    const rOut = g.S * 0.75;
+    let k = `<defs><radialGradient id="coneG" cx="${g.c}" cy="${g.c}" r="${rOut}" gradientUnits="userSpaceOnUse"><stop offset="${(g.R / rOut).toFixed(3)}" stop-color="#f3dc9a" stop-opacity="1"/><stop offset=".62" stop-color="#f3dc9a" stop-opacity=".35"/><stop offset=".68" stop-color="#f3dc9a" stop-opacity="0"/></radialGradient></defs>`;
+    for (let i = 0; i < QUARTERS; i++) {
+      const hasRule = !!((lvl.quarters[(i - state.needle + QUARTERS) % QUARTERS].rules || [])[0]);
+      k += `<path d="${wedge(g.c, ang(i), g.R * 0.97, rOut)}" fill="url(#coneG)" fill-opacity="${hasRule ? 0.3 : (i % 2 ? 0.05 : 0.09)}" stroke="rgba(243,220,154,${hasRule ? 0.4 : 0.14})" stroke-width="1"/>`;
+    }
+    cones.innerHTML = k;
+  }
   const gk = `${g.S}|${g.R}|${state.offset}`;
   if (parts.gkey !== gk) {
     parts.gkey = gk;
@@ -305,7 +316,8 @@ function renderStage() {
     if (r) {
       Q.badge.innerHTML = `${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`;
       Q.badge.className = 'badge ' + (r.color || ''); Q.badge.title = describeRule(r);
-      const rb = g.R * 0.42;                                 // défi posé DANS l'horloge, dans son secteur
+      const rb = g.R + g.gap / 2;                            // défi posé dans le cône du quartier, derrière les cartes
+      Q.badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
       Q.badge.style.left = g.c + u.x * rb + 'px'; Q.badge.style.top = g.c + u.y * rb + 'px';
     }
 
@@ -377,6 +389,7 @@ function renderPanel() {
   $('#btnReset').hidden = false;
   $('#btnReset').textContent = isOnline() ? 'Quitter' : 'Menu';
   const P = state.phase, online = isOnline();
+  document.body.dataset.phase = P;
   let h = '';
 
   if (online && state.net.broken) {
@@ -399,9 +412,9 @@ function renderPanel() {
   }
 
   if (P === 'discussion') {
-    h = `${stepsHtml('discussion')}<h2>Discussion</h2>${roomLine()}
+    h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>
       <p>Parlez stratégie <b>sans regarder les faces</b> de vos cartes. Seules les couleurs sont connues (les dos).</p>
-      ${rulesBlock()}
+      <div class="hideM">${rulesBlock()}</div>
       <div><h3>Vos cartes (dos)</h3>${handsOverview()}</div>
       ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée quand chacun a joué 2 cartes.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
@@ -413,8 +426,9 @@ function renderPanel() {
     const left = state.rappel + state.bonus - state.faceUsed;
     const idx = online ? state.me : state.cur;
     const mine = state.players[idx] || { hand: [] };
-    h = `${stepsHtml('pose')}<h2>Pose <small class="dim" style="font:13px system-ui">${state.placements.length}/12 cartes</small></h2>${roomLine()}
-      <div class="warn">🤫 Plus un mot : on se comprend uniquement avec les cartes posées.</div>`;
+    h = `${stepsHtml('pose')}<h2>Pose <small class="dim" style="font:13px system-ui">${state.placements.length}/12 cartes</small></h2><div class="hideM">${roomLine()}</div>
+      <div class="warn hideM">🤫 Plus un mot : on se comprend uniquement avec les cartes posées.</div>
+      <div class="poseBar onlyM"><b>Pose ${state.placements.length}/12</b><span>🤫 en silence</span></div>`;
     if (state.cur < 0) {
       h += `<div class="cover"><div class="big">12 cartes posées</div><p class="dim">On passe à la Résolution…</p></div>`;
     } else if (!online && state.cover && !state.handShown) {
@@ -433,7 +447,7 @@ function renderPanel() {
         } else h += `<p class="dim">${state.selected ? 'Touchez le quartier où poser la carte.' : 'Choisissez une carte, puis un quartier.'}</p>`;
       } else h += `<p class="dim">Tu peux regarder ta main en attendant ton tour. ${left} carte${left > 1 ? 's' : ''} face visible restante${left > 1 ? 's' : ''} ${tokensHtml()}</p>`;
     }
-    h += `<div><h3>Mains (dos)</h3>${handsOverview()}</div>`;
+    h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
   }
 
   if (P === 'resolution') {

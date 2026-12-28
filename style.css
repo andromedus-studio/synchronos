@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .canPlace .slot{border-color:rgba(243,220,154,.8);background:rgba(243,220,154,.07);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{background:rgba(243,220,154,.16)}}
 .badge{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;white-space:nowrap;
-  font:700 13px system-ui;color:var(--gold2);background:rgba(7,14,30,.92);border:1.5px solid var(--gold);border-radius:999px;padding:3px 9px;box-shadow:0 0 10px rgba(243,220,154,.28);pointer-events:none;z-index:3}
+  font:700 13px system-ui;color:var(--gold2);background:rgba(7,14,30,.92);border:1.5px solid var(--gold);border-radius:999px;padding:3px 9px;box-shadow:0 0 10px rgba(243,220,154,.28);pointer-events:none;z-index:0}
 .badge[hidden]{display:none}
 .badge.solar{color:var(--solar)}
 .sum{position:absolute;transform:translate(-50%,-50%) scale(.6);min-width:30px;height:30px;padding:0 7px;border-radius:999px;display:flex;align-items:center;justify-content:center;
@@ -164,3 +164,34 @@ body[data-view=screens] #btnReset{display:none}
 @media (prefers-reduced-motion:reduce){.gear,.spark{animation:none}}
 
 .sndBtn{position:absolute;right:0;bottom:0;z-index:120;width:40px;height:40px;border-radius:50%;border:1px solid rgba(243,220,154,.5);background:rgba(10,18,38,.88);font-size:18px;line-height:1;cursor:pointer}
+
+/* ---------- mobile : tout sur une seule page ---------- */
+.onlyM{display:none}
+@media (max-width:919px){
+  body[data-view=game]{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  body[data-view=game] .top{flex:none;padding:6px 10px}
+  .brand span{display:none}
+  .brand b{font-size:17px}
+  body[data-view=game] .layout{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 8px 8px;max-width:none;width:100%}
+  .stageWrap{flex:1 1 0;min-height:0;container-type:size;align-items:center}
+  .stage{width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:auto;flex:none}
+  .panel{flex:none;max-height:44dvh;overflow:auto;min-height:0;padding:10px 12px;gap:8px;border-radius:12px;overscroll-behavior:contain}
+  body[data-phase=setup] .panel,body[data-phase=result] .panel,body[data-phase=discussion] .panel{max-height:58dvh}
+  .hideM,.steps,.warn,.panel .note{display:none!important}
+  body[data-phase=result] .panel .note{display:block!important}
+  .onlyM{display:flex}
+  .panel h2{font-size:17px}
+  body[data-phase=pose] .panel h2,body[data-phase=pose] .panel h3,body[data-phase=resolution] .panel h2{display:none}
+  .poseBar{justify-content:space-between;align-items:baseline;font-size:13px;color:var(--dim)}
+  .poseBar b{color:var(--gold2);font:700 15px Georgia,serif}
+  .myhand{flex-wrap:nowrap;gap:6px;padding-top:6px;justify-content:center}
+  .hc{flex:1 1 0;width:auto;max-width:64px;min-width:0}
+  .hc.sel{transform:translateY(-6px)}
+  .panel .row{flex-wrap:nowrap}
+  .panel .row .btn{flex:1;padding:12px 10px;font-size:14px}
+  .panel .row .btn.alt{flex:0 0 auto}
+  .holdBtn{font-size:12px;padding:7px 11px}
+  .sndBtn{width:34px;height:34px;font-size:16px}
+  .cover{padding:2px 0;gap:8px}
+}
+@media (max-width:919px) and (max-height:700px){.hc{max-width:52px}}
