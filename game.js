@@ -146,14 +146,13 @@ const miniGearSvg = (st, bonus) => `<svg class="mg ${st}${bonus ? ' bonus' : ''}
 /* popup d'explication d'un défi */
 function showRulePopup(qi, r) {
   const old = document.getElementById('rulePop'); if (old) old.remove();
-  const pos = ((qi - state.needle + QUARTERS) % QUARTERS) + 1, col = r.color ? COLOR_NAME[r.color] : null;
-  const what = r.color
-    ? `Il faut exactement <b>${r.n}</b> carte${r.n > 1 ? 's' : ''} <b>${col}</b>${r.n > 1 ? 's' : ''} devant ce quartier.`
-    : `Il faut exactement <b>${r.n}</b> carte${r.n > 1 ? 's' : ''} devant ce quartier, Solaires ou Lunaires, peu importe.`;
+  const pos = ((qi - state.needle + QUARTERS) % QUARTERS) + 1;
+  const legend = r.type === 'count' || r.type === 'pair'
+    ? `<li><b>${COLOR_GLYPH.solar}</b> Solaire : carte à fond clair</li><li><b>${COLOR_GLYPH.lunar}</b> Lunaire : carte à fond sombre</li>` : '';
   const d = document.createElement('div'); d.id = 'rulePop';
   d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>Défi du quartier n°${pos}</h3>
-    <div class="popChip">${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}</div><p>${what}</p>
-    <ul><li><b>${r.n}×</b> : le nombre de cartes à poser</li><li><b>${COLOR_GLYPH.solar}</b> Solaire : carte à fond clair</li><li><b>${COLOR_GLYPH.lunar}</b> Lunaire : carte à fond sombre</li>${state.level.noLimit ? '<li><b>∞</b> : pas de plafond à 24 sur cette horloge</li>' : ''}</ul>
+    <div class="popChip">${ruleLabel(r)}</div><p>${describeRule(r)}.</p>
+    <ul>${legend}<li>${state.level.noLimit ? '<b>∞</b> : pas de plafond à 24 sur cette horloge' : '<b>24</b> maximum par quartier'}</li></ul>
     <p class="dim">Rappel : les valeurs doivent croître (≥) dans le sens horaire, à partir de l’aiguille.</p><button class="btn" type="button">Compris</button></div>`;
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
   document.body.append(d);
@@ -289,7 +288,7 @@ function renderStage() {
   gearOut.setAttribute('width', g.S); gearOut.setAttribute('height', g.S); gearOut.setAttribute('viewBox', `0 0 ${g.S} ${g.S}`);
   clock.style.display = 'none';
   const R = g.R, pt = (r, d) => [R + r * Math.sin(rad(d)), R - r * Math.cos(rad(d))], f = (n) => n.toFixed(1);
-  const s = clockArt(R);
+  const s = clockArt(R, lvl.theme);
   let t = '';
   // numéro du secteur (selon l'aiguille), sur le marbre
   for (let i = 0; i < QUARTERS; i++) {
@@ -360,6 +359,7 @@ function renderStage() {
   const canAct = state.phase === 'pose' && !!state.selected && myTurn();
   const peek = state.peek && (state.phase === 'pose' || state.phase === 'discussion') && (state.mode === 'online' || !state.cover || state.handShown);
   stage.classList.toggle('peek', !!peek);
+  const forced = state.phase === 'pose' ? forcedQuarter(lvl, state.needle, state.placements.length) : null;
   const alive = new Set();
   for (let qi = 0; qi < QUARTERS; qi++) {
     const u = unit(qi), items = per[qi], n = items.length, Q = q[qi];
@@ -370,12 +370,13 @@ function renderStage() {
     const lastC = cardCenter(g, qi, Math.max(n - 1, 0), Math.max(n, 1));
     placeBox(Q.hit, (first.x + lastC.x) / 2, (first.y + lastC.y) / 2, g.cw * 1.5 + Math.abs(lastC.x - first.x), g.ch * 1.15 + Math.abs(lastC.y - first.y));
     Q.hit.title = n ? `${n} carte${n > 1 ? 's' : ''} : ` + items.map((it) => (it.faceUp || state.revealed.has(it.card.id) ? cardLabel(it.card) : COLOR_GLYPH[it.card.color] + ' ?')).join(', ') : '';
-    Q.hit.style.pointerEvents = canAct ? 'auto' : 'none';
+    Q.hit.style.pointerEvents = canAct && (forced === null || forced === qi) ? 'auto' : 'none';
+    Q.slot.classList.toggle('locked', forced !== null && forced !== qi);
 
     const r = (lvl.quarters[(qi - state.needle + QUARTERS) % QUARTERS].rules || [])[0];
     Q.badge.hidden = !r;
     if (r) {
-      Q.badge.innerHTML = `${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`;
+      Q.badge.innerHTML = ruleLabel(r);
       Q.badge.className = 'badge ' + (r.color || ''); Q.badge.title = 'Toucher pour voir l’explication'; Q.badge.onclick = () => showRulePopup(qi, r);
       const rb = g.R + g.gap / 2;                            // défi posé dans le cône du quartier, derrière les cartes
       Q.badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
@@ -468,7 +469,7 @@ function renderPanel() {
         <div class="field"><span>Écran de passage <small class="dim">(mains cachées entre amis)</small></span><label class="switch"><input type="checkbox" id="cover" ${state.cover ? 'checked' : ''} data-a="cover"></label></div>
       </div>
       ${rulesBlock()}
-      <div class="row"><button class="btn" data-a="start">Commencer l’épreuve</button><button class="btn alt" data-a="demo">Voir l’exemple du livret</button></div>`;
+      <div class="row"><button class="btn" data-a="start">Commencer l’épreuve</button>${state.level.id === '1-1' ? '<button class="btn alt" data-a="demo">Voir l’exemple du livret</button>' : ''}</div>`;
   }
 
   if (P === 'discussion') {
@@ -501,6 +502,7 @@ function renderPanel() {
       const can = myTurn(), free = left - [...state.glow].filter((id) => mine.hand.some((c) => c.id === id)).length;
       h += `<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
         <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''}" data-id="${c.id}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
+        ${forcedQuarter(state.level, state.needle, state.placements.length) !== null ? `<p class="hint forced">Cette carte doit aller sur le quartier n°${((forcedQuarter(state.level, state.needle, state.placements.length) - state.needle + QUARTERS) % QUARTERS) + 1}.</p>` : ''}
         <p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
@@ -681,6 +683,8 @@ panel.addEventListener('change', (e) => {
 });
 stage.addEventListener('click', (e) => {
   const h = e.target.closest('.hit'); if (!h || state.phase !== 'pose' || !state.selected || !myTurn()) return;
+  const forced = forcedQuarter(state.level, state.needle, state.placements.length);
+  if (forced !== null && +h.dataset.q !== forced) return;
   playNow(state.selected, +h.dataset.q);            // pose immédiate, sans validation
 });
 function playNow(cardId, quarter) {

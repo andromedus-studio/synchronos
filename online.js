@@ -37,8 +37,10 @@ const Online = (() => {
         <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
           const ready = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id);
-          return `<button class="clockTile ${ok ? 'done' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
-            <span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : ready ? 'Jouer' : 'À venir'}</small></button>`;
+          const lv = LEVELS.find((l) => l.id === id), p = `t${id}-`;
+          const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
+          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.theme === 'boss' ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
+            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !ready ? 'À venir' : lv.theme === 'boss' ? 'Boss' : 'Jouer'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -61,7 +63,7 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
-      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.webp" alt=""></div>
+      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.webp" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
       <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
@@ -201,6 +203,8 @@ const Online = (() => {
       const hand = arr((g.hands || {})[uid]);
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
+      const forced = forcedQuarter(levelById(g.levelId), levelById(g.levelId).needle, arr(g.placements).length);
+      if (forced !== null && q !== forced) return undefined;
       if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
       g.hands = g.hands || {}; g.reserve = g.reserve || {}; g.played = g.played || {};
       g.hands[uid] = hand.filter((id) => id !== cardId);

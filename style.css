@@ -268,3 +268,13 @@ body[data-view=screens] #btnReset{display:none}
 .tick{color:var(--ok)}
 
 .sandMsg{position:fixed;inset:0;width:100vw;height:100vh;z-index:950;pointer-events:none}
+
+/* ---------- tuiles illustrées du menu, quartier imposé ---------- */
+.clockTile{position:relative;overflow:hidden;min-height:92px;justify-content:flex-end}
+.clockTile svg{position:absolute;inset:0;width:100%;height:100%}
+.clockTile .num,.clockTile small{position:relative;text-shadow:0 1px 3px #000,0 0 8px #000}
+.clockTile svg~.num,.clockTile.done svg~small,.clockTile svg~small{background:rgba(8,6,10,.72);border-radius:999px;padding:0 8px}
+.clockTile.boss{border-color:#ffd978;box-shadow:0 0 12px rgba(255,208,100,.55)}
+.clockTile.boss.done{border-color:var(--ok)}
+.canPlace .slot.locked{animation:none;border-color:rgba(217,180,91,.2);background:none;opacity:.4}
+.hint.forced{color:var(--gold2);font-weight:700}

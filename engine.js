@@ -13,12 +13,44 @@ const LEVELS = [
     id: '1-1',
     chapter: 'Éveil', chapterNo: 'I', clock: 1,
     title: 'Éveil I · Horloge 1',
+    theme: 'nuit',
     needle: 0,                 // quartier de départ par défaut (modifiable dans le menu)
     noLimit: true,
     quarters: [
       { rules: [{ type: 'count', n: 1, color: 'solar' }] },
       { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
       { rules: [{ type: 'count', n: 3 }] },
+    ],
+  },
+  {
+    id: '1-2', chapter: 'Éveil', chapterNo: 'I', clock: 2, title: 'Éveil I · Horloge 2',
+    theme: 'mirage', needle: 0, noLimit: true,
+    quarters: [
+      { rules: [] }, { rules: [] },
+      { rules: [{ type: 'range', min: 8, max: 12 }] },
+      { rules: [{ type: 'count', n: 3 }] },
+      { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '1-3', chapter: 'Éveil', chapterNo: 'I', clock: 3, title: 'Éveil I · Horloge 3',
+    theme: 'tempete', needle: 0, noLimit: true,
+    quarters: [
+      { rules: [] },
+      { rules: [{ type: 'first', n: 2 }] },
+      { rules: [{ type: 'first', n: 1 }] },
+      { rules: [] }, { rules: [] },
+      { rules: [{ type: 'range', min: 20, max: 30 }] },
+    ],
+  },
+  {
+    id: '1-4', chapter: 'Éveil', chapterNo: 'I', clock: 4, title: 'Éveil I · Horloge 4 · Boss',
+    theme: 'boss', needle: 0, noLimit: false,   // à partir d'ici : 24 maximum par quartier
+    quarters: [
+      { rules: [{ type: 'target', v: 6 }] },
+      { rules: [] }, { rules: [] },
+      { rules: [{ type: 'pair' }] },
+      { rules: [] }, { rules: [] },
     ],
   },
 ];
@@ -31,7 +63,23 @@ function describeRule(r) {
     const c = r.color ? ` (${COLOR_NAME[r.color]})` : ', sans distinction de couleur';
     return `Exactement ${r.n} carte${r.n > 1 ? 's' : ''}${r.n === 1 && r.color ? ', ' + COLOR_NAME[r.color] : c}`;
   }
+  if (r.type === 'range') return `Somme comprise entre ${r.min} et ${r.max}`;
+  if (r.type === 'first') return `La ${r.n === 1 ? '1re' : r.n + 'e'} carte de la partie se pose ici`;
+  if (r.type === 'target') return `Somme la plus proche de ${r.v} parmi tous les quartiers`;
+  if (r.type === 'pair') return 'Exactement 2 cartes : 1 Solaire et 1 Lunaire';
   return '';
+}
+
+const ruleLabel = (r) => r.type === 'count' ? `${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`
+  : r.type === 'range' ? `${r.min}·${r.max}`
+  : r.type === 'first' ? (r.n === 1 ? '1re' : r.n + 'e')
+  : r.type === 'target' ? `◎ ${r.v}`
+  : `${COLOR_GLYPH.solar}+${COLOR_GLYPH.lunar}`;
+
+/* Quartier imposé pour la prochaine carte (placed = nombre déjà posé), ou null si libre. */
+function forcedQuarter(level, needle, placed) {
+  const p = level.quarters.findIndex((q) => q.rules.some((r) => r.type === 'first' && r.n === placed + 1));
+  return p < 0 ? null : (needle + p) % QUARTERS;
 }
 
 /* ---------- Cartes ---------- */
@@ -110,17 +158,24 @@ function evaluate(level, placements) {
   level.quarters.forEach((qd, p) => {
     const i = (level.needle + p) % QUARTERS;
     (qd.rules || []).forEach((r) => {
-      if (r.type !== 'count') return;
-      const cs = quarters[i].cards;
-      const okCount = cs.length === r.n;
-      const okColor = !r.color || cs.every((p) => p.card.color === r.color);
-      checks.push({
-        id: `rule-${i}`, ok: okCount && okColor,
-        label: `Quartier n°${pos(i)} : ${describeRule(r).toLowerCase()}`,
-        detail: !okCount ? `${cs.length} carte${cs.length > 1 ? 's' : ''} posée${cs.length > 1 ? 's' : ''}`
-              : !okColor ? `Carte ${COLOR_NAME[r.color === 'solar' ? 'lunar' : 'solar']} présente` : '',
-        quarters: [i],
-      });
+      const q = quarters[i], cs = q.cards, many = `${cs.length} carte${cs.length > 1 ? 's' : ''} posée${cs.length > 1 ? 's' : ''}`;
+      let ok = true, detail = '';
+      if (r.type === 'count') {
+        const okCount = cs.length === r.n, okColor = !r.color || cs.every((c) => c.card.color === r.color);
+        ok = okCount && okColor;
+        detail = !okCount ? many : !okColor ? `Carte ${COLOR_NAME[r.color === 'solar' ? 'lunar' : 'solar']} présente` : '';
+      } else if (r.type === 'range') {
+        ok = q.sum >= r.min && q.sum <= r.max; detail = `Somme : ${q.sum}`;
+      } else if (r.type === 'first') {
+        ok = cs.some((c) => c.order === r.n); detail = 'Posée ailleurs';
+      } else if (r.type === 'target') {
+        const d = Math.abs(q.sum - r.v), closer = quarters.filter((o) => o.index !== i && Math.abs(o.sum - r.v) < d);   // égalité admise
+        ok = !closer.length; detail = `Somme : ${q.sum}${closer.length ? ` (${closer.map((o) => `n°${pos(o.index)} = ${o.sum}`).join(', ')} plus proche)` : ''}`;
+      } else if (r.type === 'pair') {
+        ok = cs.length === 2 && cs[0].card.color !== cs[1].card.color;
+        detail = cs.length !== 2 ? many : 'Deux cartes de la même couleur';
+      }
+      checks.push({ id: `rule-${i}`, ok, label: `Quartier n°${pos(i)} : ${describeRule(r).toLowerCase()}`, detail: ok ? '' : detail, quarters: [i] });
     });
   });
 
