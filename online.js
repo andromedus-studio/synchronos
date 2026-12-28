@@ -229,6 +229,12 @@ const Online = (() => {
     }
   });
 
-  return { showTitle, leave, claimStart, playCard, retry };
+  function sendChat(text) {
+    if (!code) return;
+    const key = Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 5);
+    return db.set(`${BASE}/${code}/chat/${key}`, { u: uid, n: pseudo || 'Joueur', t: String(text).slice(0, 200), at: Net.now() });
+  }
+
+  return { showTitle, leave, claimStart, playCard, retry, sendChat };
 })();
 Online.showTitle();

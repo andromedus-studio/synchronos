@@ -21,7 +21,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 .layout{display:grid;grid-template-columns:1fr;gap:10px;padding:10px 12px 28px;max-width:1280px;margin:0 auto}
 @media (min-width:920px){.layout{grid-template-columns:minmax(0,1fr) 400px;align-items:start}}
-.stageWrap{display:flex;justify-content:center}
+.stageWrap{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .stage{position:relative;width:min(100%,calc(100vh - 90px),760px);aspect-ratio:1;touch-action:manipulation}
 
 /* ---------- plateau ---------- */
@@ -163,7 +163,7 @@ body[data-view=screens] #btnReset{display:none}
 .top,#screens,.layout{position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){.gear,.spark{animation:none}}
 
-.sndBtn{position:absolute;right:0;bottom:0;z-index:120;width:40px;height:40px;border-radius:50%;border:1px solid rgba(243,220,154,.5);background:rgba(10,18,38,.88);font-size:18px;line-height:1;cursor:pointer}
+.sndBtn{position:relative;z-index:120;flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(243,220,154,.5);background:rgba(10,18,38,.88);font-size:18px;line-height:1;cursor:pointer}
 
 /* ---------- mobile : tout sur une seule page ---------- */
 .onlyM{display:none}
@@ -173,7 +173,7 @@ body[data-view=screens] #btnReset{display:none}
   .brand span{display:none}
   .brand b{font-size:17px}
   body[data-view=game] .layout{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 8px 8px;max-width:none;width:100%}
-  .stageWrap{flex:1 1 0;min-height:0;container-type:size;align-items:center}
+  .stageWrap{flex:1 1 0;min-height:0;container-type:size}
   .stage{width:min(100cqw,100cqh);height:min(100cqw,100cqh);aspect-ratio:auto;flex:none}
   .panel{flex:none;max-height:44dvh;overflow:auto;min-height:0;padding:10px 12px;gap:8px;border-radius:12px;overscroll-behavior:contain}
   body[data-phase=setup] .panel,body[data-phase=result] .panel,body[data-phase=discussion] .panel{max-height:58dvh}
@@ -197,7 +197,7 @@ body[data-view=screens] #btnReset{display:none}
 @media (max-width:919px) and (max-height:700px){.hc{max-width:52px}}
 
 /* ---------- engrenage-bouton + indices ---------- */
-.gearDock{position:absolute;left:0;bottom:0;z-index:120;display:flex;align-items:center;gap:8px}
+.gearDock{position:relative;z-index:120;display:flex;align-items:center;gap:8px;flex:none;margin-top:auto;padding-top:6px}
 .gearBtn{width:64px;height:64px;padding:0;border:0;background:none;border-radius:50%;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;
   filter:drop-shadow(0 4px 5px rgba(0,0,0,.7));transition:transform .12s,filter .2s;flex:none}
 .gearBtn .gear{animation-play-state:paused}
@@ -205,10 +205,10 @@ body[data-view=screens] #btnReset{display:none}
 .gearBtn.on .gear{animation-play-state:running}
 .gearSide{display:flex;flex-direction:column;gap:3px;min-width:0}
 .miniGears{display:flex;gap:3px;flex-wrap:wrap;max-width:210px}
-.mini{filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
-.mini .gear{animation:none}
-.mini.off{opacity:.95}
-.mini.bonus.on{filter:drop-shadow(0 0 4px rgba(127,212,154,.9)) drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+.mg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+.mg .gear{animation:none}
+.mg.off{opacity:.95}
+.mg.bonus.on{filter:drop-shadow(0 0 4px rgba(127,212,154,.9)) drop-shadow(0 2px 2px rgba(0,0,0,.65))}
 .gearCap{font:11px system-ui;color:var(--dim)}
 #rulePop{position:fixed;inset:0;z-index:1000;background:rgba(2,4,10,.7);display:flex;align-items:center;justify-content:center;padding:18px}
 .popBox{max-width:360px;width:100%;background:#0b1328;border:1.5px solid var(--gold);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.7)}
@@ -217,4 +217,39 @@ body[data-view=screens] #btnReset{display:none}
 .popBox p{margin:0}
 .popChip{align-self:center;font:700 26px system-ui;color:var(--gold2);background:rgba(7,14,30,.92);border:1.5px solid var(--gold);border-radius:999px;padding:4px 18px}
 .badge{pointer-events:auto!important;cursor:pointer}
-@media (max-width:919px){.gearBtn{width:58px;height:58px}.miniGears .mini{width:22px;height:22px}.gearCap{font-size:10px}}
+@media (max-width:919px){.gearBtn{width:58px;height:58px}.miniGears .mg{width:22px;height:22px}.gearCap{font-size:10px}}
+
+/* ---------- cartes visibles (appui long), chat ---------- */
+.hc{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.hc.vis{outline:3px solid #ffe08a;outline-offset:2px;filter:drop-shadow(0 0 10px rgba(255,214,102,.95)) drop-shadow(0 0 20px rgba(255,214,102,.5))}
+.hc.vis::after{content:"👁";position:absolute;top:-8px;right:-6px;font-size:14px;background:#0b1328;border:1px solid var(--gold);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.hc.holding{animation:lp 1.5s linear forwards}
+@keyframes lp{from{box-shadow:0 0 0 0 rgba(255,224,138,0)}to{box-shadow:0 0 22px 6px rgba(255,224,138,.95)}}
+.myhand.ro .hc{pointer-events:none}
+.hint{font-size:12.5px}
+.mg.res{animation:resp 1s ease-in-out infinite}
+@keyframes resp{50%{filter:drop-shadow(0 0 7px #ffe08a) brightness(1.3)}}
+.miniGears.nope{animation:nope .4s}
+@keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.chatBtn{position:relative;flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(243,220,154,.5);background:rgba(10,18,38,.88);font-size:18px;line-height:1;cursor:pointer}
+.chatBtn[hidden]{display:none}
+.chatDot{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e5534b;color:#fff;font:700 11px/18px system-ui;text-align:center;font-style:normal;padding:0 4px}
+.chatDot[hidden]{display:none}
+#chatPop{position:fixed;left:0;right:0;bottom:0;z-index:900;display:flex;justify-content:center;pointer-events:none}
+#chatPop[hidden]{display:none}
+.chatBox{pointer-events:auto;width:min(100%,520px);height:min(52dvh,420px);background:#0b1328;border:1.5px solid var(--gold);border-bottom:0;border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
+.chatHead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--gold2)}
+.chatX{background:none;border:0;color:var(--ink);font-size:18px;padding:4px 8px}
+.chatList{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:82%;display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:12px;font-size:14px;word-break:break-word}
+.msg small{font-size:11px;color:var(--dim)}
+.msg.they{align-self:flex-start;background:rgba(141,167,234,.16)}
+.msg.me{align-self:flex-end;background:rgba(217,180,91,.22)}
+.chatForm{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.chatForm input{flex:1;min-width:0;background:#141c38;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;font:16px system-ui}
+@media (min-width:920px){#chatPop{justify-content:flex-end;padding-right:16px}}
+@media (max-width:919px){
+  .stageWrap{justify-content:flex-start}
+  .stage{width:min(100cqw,calc(100cqh - 74px));height:min(100cqw,calc(100cqh - 74px))}
+  .poseBar span{color:var(--gold2)}
+}

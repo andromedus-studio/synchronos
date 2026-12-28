@@ -18,7 +18,7 @@ const state = {
   level: LEVELS[0],
   nPlayers: 2, cover: false, get rappel() { return this.players.length || this.nPlayers; }, bonus: 0, attempts: 0, offset: 30, needle: 0,
   players: [], placements: [], starter: 0, cur: 0, me: 0, cards: {},
-  selected: null, pending: null, pendingFace: false, faceUsed: 0, lotB: false, handShown: true,
+  selected: null, pending: null, pendingFace: false, glow: new Set(), peekHand: null, faceUsed: 0, lotB: false, handShown: true,
   revealed: new Set(), sums: Array(QUARTERS).fill(null), qstat: Array(QUARTERS).fill(null),
   active: null, needleAngle: 0, result: null, badQuarters: null, demo: false,
   runId: 0, key: null, animStarted: false,
@@ -141,7 +141,7 @@ function holdGearSvg() {
     <path d="M${c - 9.5} ${c} Q${c} ${c - 8.5} ${c + 9.5} ${c} Q${c} ${c + 8.5} ${c - 9.5} ${c}Z" fill="#fff3c4" stroke="#3b2a0d" stroke-width="1.3"/>
     <circle cx="${c}" cy="${c}" r="3.6" fill="#3b2a0d"/><circle cx="${c - 1.1}" cy="${c - 1.1}" r="1.1" fill="#fff"/></svg>`;
 }
-const miniGearSvg = (st, bonus) => `<svg class="mini ${st}${bonus ? ' bonus' : ''}" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${gear(12, 12, 11, 9, { dur: 20, op: 1, black: st === 'off' })}</svg>`;
+const miniGearSvg = (st, bonus) => `<svg class="mg ${st}${bonus ? ' bonus' : ''}" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${gear(12, 12, 11, 9, { dur: 20, op: 1, black: st === 'off' })}</svg>`;
 
 /* popup d'explication d'un défi */
 function showRulePopup(qi, r) {
@@ -158,6 +158,46 @@ function showRulePopup(qi, r) {
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
   document.body.append(d);
 }
+
+/* =============================  CHAT (bulle de dialogue)  ============================= */
+const Chat = (() => {
+  let box = null, open = false, seen = '';
+  const msgs = () => Object.entries((state.net && state.net.lob && state.net.lob.chat) || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const mineId = () => Net.uid;
+  const unread = () => (open ? 0 : msgs().filter(([k, m]) => k > seen && m.u !== mineId()).length);
+  function ensure() {
+    if (box) return;
+    box = document.createElement('div'); box.id = 'chatPop'; box.hidden = true;
+    box.innerHTML = `<div class="chatBox" role="dialog" aria-label="Discussion"><div class="chatHead"><b>💬 Discussion</b><button type="button" class="chatX" aria-label="Fermer">✕</button></div>
+      <div class="chatList"></div><form class="chatForm"><input maxlength="200" placeholder="Écris un message…" autocomplete="off" enterkeyhint="send"><button class="btn" type="submit">Envoyer</button></form></div>`;
+    document.body.append(box);
+    box.querySelector('.chatX').addEventListener('click', () => api.close());
+    box.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault(); const i = box.querySelector('input'), t = i.value.trim(); if (!t) return;
+      i.value = ''; Online.sendChat(t);
+    });
+  }
+  function render() {
+    if (!box || !open) return;
+    const L = box.querySelector('.chatList'), atEnd = L.scrollHeight - L.scrollTop - L.clientHeight < 60;
+    const ms = msgs();
+    L.innerHTML = ms.length ? ms.map(([k, m]) => `<div class="msg ${m.u === mineId() ? 'me' : 'they'}"><small>${m.u === mineId() ? 'Toi' : esc(m.n || '?')}</small><span>${esc(m.t)}</span></div>`).join('') : '<p class="dim" style="text-align:center">Aucun message. Dis bonjour et parlez stratégie !</p>';
+    if (atEnd || L.dataset.init !== '1') { L.scrollTop = L.scrollHeight; L.dataset.init = '1'; }
+    if (ms.length) seen = ms[ms.length - 1][0];
+  }
+  const api = {
+    toggle() { open ? api.close() : api.open(); },
+    open() { ensure(); open = true; box.hidden = false; box.querySelector('.chatList').dataset.init = ''; render(); api.refreshDot(); setTimeout(() => { try { box.querySelector('input').focus(); } catch (_) {} }, 50); },
+    close() { open = false; if (box) box.hidden = true; api.refreshDot(); },
+    onSync() { render(); api.refreshDot(); },
+    refreshDot() {
+      const d = parts && parts.chat && parts.chat.querySelector('.chatDot'); if (!d) return;
+      const n = unread(); d.hidden = !n; d.textContent = n > 9 ? '9+' : n;
+    },
+    reset() { open = false; seen = ''; if (box) box.hidden = true; },
+  };
+  return api;
+})();
 
 /* =============================  PLATEAU  ============================= */
 function buildStage() {
@@ -181,20 +221,25 @@ function buildStage() {
   const layer = el('div'); layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   stage.append(layer);
   q.forEach((x) => stage.append(x.hit));
+  const wrap = $('#stageWrap'); wrap.querySelectorAll('.gearDock').forEach((x) => x.remove());
   const dock = el('div', 'gearDock');
   const hold = el('button', 'gearBtn'); hold.type = 'button'; hold.setAttribute('aria-label', 'Maintenir pour voir mes cartes'); hold.innerHTML = holdGearSvg();
   const side = el('div', 'gearSide'), minis = el('div', 'miniGears'), cap = el('span', 'gearCap', 'Maintenir pour voir mes cartes');
-  side.append(minis, cap); dock.append(hold, side);
+  side.append(minis, cap);
   const setPeek = (v) => { if (state.peek !== v) { state.peek = v; hold.classList.toggle('on', v); renderStage(); } };
   hold.addEventListener('pointerdown', (ev) => { ev.preventDefault(); try { hold.setPointerCapture(ev.pointerId); } catch (_) {} setPeek(true); });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach((t) => hold.addEventListener(t, () => setPeek(false)));
   hold.addEventListener('contextmenu', (ev) => ev.preventDefault());
   hold.addEventListener('keydown', (ev) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); setPeek(true); } });
   hold.addEventListener('keyup', () => setPeek(false));
+  const chat = el('button', 'chatBtn', '💬<i class="chatDot" hidden></i>'); chat.type = 'button'; chat.hidden = true; chat.setAttribute('aria-label', 'Discussion avec les joueurs');
+  chat.addEventListener('click', () => Chat.toggle());
   const snd = el('button', 'sndBtn', Sfx.muted ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Son de la résolution';
   snd.addEventListener('click', () => { snd.textContent = Sfx.toggle() ? '🔇' : '🔊'; });
-  stage.append(dock, snd);
-  parts = { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer, hold, minis, gkey: '', tkey: '' };
+  const sp = el('span'); sp.style.flex = '1';
+  dock.append(hold, side, sp, chat, snd);
+  wrap.append(dock);
+  parts = { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer, hold, minis, dock, chat, gkey: '', tkey: '' };
   cardEls.clear();
 }
 
@@ -206,9 +251,9 @@ const unit = (qi) => ({ x: Math.sin(rad(ang(qi))), y: -Math.cos(rad(ang(qi))) })
 
 function geom() {
   const S = stage.clientWidth;
-  const mob = S < 560, D = S * (mob ? 0.33 : 0.40), R = D / 2;
+  const mob = S < 560, D = S * (mob ? 0.31 : 0.40), R = D / 2;
   const ch = S * 0.165, cw = (ch * 240) / 440;
-  const gap = Math.max(24, S * (mob ? 0.078 : 0.05));
+  const gap = Math.max(24, S * (mob ? 0.108 : 0.05));
   return { S, c: S / 2, D, R, cw, ch, gap, mob, r0: R + gap + ch / 2 };
 }
 
@@ -289,11 +334,12 @@ function renderStage() {
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
   svg.innerHTML = s;
+  parts.dock.style.width = g.S + 'px'; parts.chat.hidden = !isOnline(); Chat.refreshDot();
   {
-    const total = state.rappel + state.bonus, used = Math.min(total, state.faceUsed), tk = `${total}|${used}|${state.bonus}`;
+    const total = state.rappel + state.bonus, used = Math.min(total, state.faceUsed), res = Math.min(total - used, state.glow.size), tk = `${total}|${used}|${state.bonus}|${res}`;
     if (parts.tkey !== tk) {
       parts.tkey = tk;
-      parts.minis.innerHTML = Array.from({ length: total }, (_, i) => miniGearSvg(i < total - used ? 'on' : 'off', i >= state.rappel)).join('');
+      parts.minis.innerHTML = Array.from({ length: total }, (_, i) => miniGearSvg(i < total - used ? (i >= total - used - res ? 'on res' : 'on') : 'off', i >= state.rappel)).join('');
       parts.minis.title = `${total - used} indice${total - used > 1 ? 's' : ''} restant${total - used > 1 ? 's' : ''} sur ${total}`;
     }
   }
@@ -452,10 +498,14 @@ function renderPanel() {
   }
 
   if (P === 'discussion') {
+    const myIdx = online ? state.me : state.peekHand;
+    const faces = (i) => `<div class="myhand ro">${(state.players[i] ? state.players[i].hand : []).map((c) => `<span class="hc"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></span>`).join('')}</div>`;
     h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>
-      <p>Parlez stratégie <b>sans regarder les faces</b> de vos cartes. Seules les couleurs sont connues (les dos).</p>
+      <p>${online ? 'Regarde tes cartes (toi seul·e les vois) et discutez avec 💬 pour décider qui commence.' : 'Chacun regarde sa main à tour de rôle, puis décidez qui commence.'}</p>`;
+    if (online) h += `<div><h3>Tes cartes</h3>${faces(state.me)}</div>`;
+    else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
+    h += `<div><h3>Cartes de chacun (dos)</h3>${handsOverview()}</div>
       <div class="hideM">${rulesBlock()}</div>
-      <div><h3>Vos cartes (dos)</h3>${handsOverview()}</div>
       ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée quand chacun a joué 2 cartes.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
     else h += `<div class="field"><span>Qui joue la 1<sup>re</sup> carte ?</span><span class="seg">${state.players.map((_, i) => `<button data-a="starter" data-v="${i}" class="${state.starter === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>
@@ -466,26 +516,18 @@ function renderPanel() {
     const left = state.rappel + state.bonus - state.faceUsed;
     const idx = online ? state.me : state.cur;
     const mine = state.players[idx] || { hand: [] };
+    const turnTxt = state.cur < 0 ? '' : online ? (myTurn() ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`;
     h = `${stepsHtml('pose')}<h2>Pose <small class="dim" style="font:13px system-ui">${state.placements.length}/12 cartes</small></h2><div class="hideM">${roomLine()}</div>
-      <div class="warn hideM">🤫 Plus un mot : on se comprend uniquement avec les cartes posées.</div>
-      <div class="poseBar onlyM"><b>Pose ${state.placements.length}/12</b><span>🤫 en silence</span></div>`;
+      <div class="poseBar onlyM"><b>Pose ${state.placements.length}/12</b><span>${turnTxt}</span></div>`;
     if (state.cur < 0) {
       h += `<div class="cover"><div class="big">12 cartes posées</div><p class="dim">On passe à la Résolution…</p></div>`;
     } else if (!online && state.cover && !state.handShown) {
       h += `<div class="cover"><div class="big">Joueur ${state.cur + 1}</div><p class="dim">Passez l’appareil. Les autres détournent le regard.</p><button class="btn" data-a="show">Afficher ma main</button></div>`;
     } else {
-      const turnName = pName(state.players[state.cur], state.cur);
-      const can = myTurn();
-      h += `<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${turnName}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
-        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>`;
-      if (can) {
-        h += `<div class="row" style="justify-content:space-between"><label class="switch"><input type="checkbox" id="face" data-a="face" ${state.pendingFace ? 'checked' : ''} ${left <= 0 ? 'disabled' : ''}> Poser face visible</label><span class="dim">${left} indice${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}</span></div>`;
-        if (state.pending) {
-          const c = state.cards[state.pending.cardId] || cardFromId(state.pending.cardId);
-          const n = ((state.pending.quarter - state.needle + QUARTERS) % QUARTERS) + 1;
-          h += `<div class="row"><button class="btn" data-a="confirm">Poser ${cardLabel(c)} devant le quartier n°${n}${state.pendingFace ? ' (visible)' : ''}</button><button class="btn alt" data-a="cancel">Annuler</button></div>`;
-        } else h += `<p class="dim">${state.selected ? 'Touchez le quartier où poser la carte.' : 'Choisissez une carte, puis un quartier.'}</p>`;
-      } else h += `<p class="dim">Tu peux regarder ta main en attendant ton tour. ${left} indice${left > 1 ? 's' : ''} (carte face visible) restant${left > 1 ? 's' : ''}.</p>`;
+      const can = myTurn(), free = left - [...state.glow].filter((id) => mine.hand.some((c) => c.id === id)).length;
+      h += `<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
+        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''}" data-id="${c.id}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
+        <p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
   }
@@ -521,7 +563,7 @@ function renderAll() {
 function resetBoard() {
   state.runId++;
   state.revealed = new Set(); state.sums.fill(null); state.qstat.fill(null);
-  state.active = null; state.needleAngle = needleRest(); state.selected = state.pending = null; state.pendingFace = false;
+  state.active = null; state.needleAngle = needleRest(); state.selected = state.pending = null; state.pendingFace = false; state.glow.clear();
   state.result = null; state.badQuarters = null; state.demo = false;
 }
 
@@ -596,7 +638,7 @@ function runDemo() {
 /* ---------- Synchronisation en ligne (appelée par online.js à chaque mise à jour du salon) ---------- */
 function syncGame(lob) {
   const g = lob.game, meta = lob.meta, N = state.net, pm = lob.players || {};
-  N.lob = lob;
+  N.lob = lob; Chat.onSync();
   const order = arr(g.order);
   N.broken = order.some((u) => !pm[u]);
   state.mode = 'online';
@@ -634,9 +676,8 @@ panel.addEventListener('click', (e) => {
   else if (a === 'starter') { state.starter = +v; renderPanel(); }
   else if (a === 'toPose') toPose();
   else if (a === 'show') { state.handShown = true; renderPanel(); }
-  else if (a === 'pick') { state.selected = state.selected === v ? null : v; state.pending = null; renderAll(); }
-  else if (a === 'confirm') confirmPlay();
-  else if (a === 'cancel') { state.pending = null; renderAll(); }
+  else if (a === 'pick') { if (lp.fired) { lp.fired = false; return; } state.selected = state.selected === v ? null : v; state.pending = null; renderAll(); }
+  else if (a === 'peekhand') { state.peekHand = state.peekHand === +v ? null : +v; renderPanel(); }
   else if (a === 'claim') Online.claimStart();
   else if (a === 'retry') isOnline() ? Online.retry(false) : toDiscussion();
   else if (a === 'nextLevel') Online.retry(true);
@@ -654,15 +695,44 @@ panel.addEventListener('change', (e) => {
 });
 stage.addEventListener('click', (e) => {
   const h = e.target.closest('.hit'); if (!h || state.phase !== 'pose' || !state.selected || !myTurn()) return;
-  state.pending = { cardId: state.selected, quarter: +h.dataset.q }; renderAll();
+  playNow(state.selected, +h.dataset.q);            // pose immédiate, sans validation
 });
+function playNow(cardId, quarter) {
+  const faceUp = state.glow.has(cardId);
+  state.glow.delete(cardId);
+  state.pending = { cardId, quarter }; state.pendingFace = faceUp;
+  return confirmPlay();
+}
+
+/* appui long 1,5 s sur une carte de la main : la rendre visible (surbrillance = jouée face visible) */
+const lp = { t: null, fired: false };
+function toggleGlow(id) {
+  if (state.phase !== 'pose') return;
+  const idx = isOnline() ? state.me : state.cur, mine = state.players[idx];
+  if (!mine || !mine.hand.some((c) => c.id === id)) return;
+  if (state.glow.has(id)) state.glow.delete(id);
+  else {
+    const free = state.rappel + state.bonus - state.faceUsed - [...state.glow].filter((x) => mine.hand.some((c) => c.id === x)).length;
+    if (free <= 0) { const m = parts && parts.minis; if (m) { m.classList.remove('nope'); void m.offsetWidth; m.classList.add('nope'); } return; }
+    state.glow.add(id);
+  }
+  renderAll();
+}
+const lpCancel = () => { clearTimeout(lp.t); panel.querySelectorAll('.hc.holding').forEach((x) => x.classList.remove('holding')); };
+panel.addEventListener('pointerdown', (e) => {
+  const hc = e.target.closest('.hc[data-id]'); if (!hc) return;
+  lp.fired = false; hc.classList.add('holding');
+  lp.t = setTimeout(() => { lp.fired = true; lpCancel(); if (navigator.vibrate) navigator.vibrate(25); toggleGlow(hc.dataset.id); }, 1500);
+});
+['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach((t) => panel.addEventListener(t, (e) => { if (t === 'pointermove' && e.buttons === 0 && e.pointerType === 'mouse') return; if (t === 'pointermove') return; lpCancel(); }));
+panel.addEventListener('contextmenu', (e) => { if (e.target.closest('.hc')) e.preventDefault(); });
 
 function startLocal() {
   state.mode = 'local'; state.net = null; state.phase = 'setup'; state.placements = []; state.players = [];
   state.level = LEVELS[0]; state.needle = state.level.needle; state.offset = 30; state.key = null;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
-function goMenu() { state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
+function goMenu() { Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
 $('#btnReset').addEventListener('click', goMenu);
 new ResizeObserver(() => renderStage()).observe(stage);
 buildBackground();
