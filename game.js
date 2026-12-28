@@ -16,7 +16,7 @@ const state = {
   mode: 'local',                // local | online
   phase: 'setup',               // setup | discussion | pose | resolution | result
   level: LEVELS[0],
-  nPlayers: 2, cover: false, rappel: 2, bonus: 0, attempts: 0, offset: 30, needle: 0,
+  nPlayers: 2, cover: false, get rappel() { return this.players.length || this.nPlayers; }, bonus: 0, attempts: 0, offset: 30, needle: 0,
   players: [], placements: [], starter: 0, cur: 0, me: 0, cards: {},
   selected: null, pending: null, pendingFace: false, faceUsed: 0, lotB: false, handShown: true,
   revealed: new Set(), sums: Array(QUARTERS).fill(null), qstat: Array(QUARTERS).fill(null),
@@ -45,8 +45,8 @@ function gearPath(cx, cy, ro, n) {
 }
 /* engrenage avec relief : corps dégradé, plateau en gradins, fenêtres creusées, moyeu bombé, arêtes éclairées */
 function gear(cx, cy, ro, n, o = {}) {
-  const dur = o.dur || 60, rev = (o.dir || 1) < 0, teal = o.teal, F = (v) => v.toFixed(1);
-  const body = teal ? 'url(#gearTeal)' : 'url(#gearBody)', lit = teal ? '#b5fff6' : '#ffe9a8', dk = teal ? '#03181b' : '#1a1204';
+  const dur = o.dur || 60, rev = (o.dir || 1) < 0, teal = o.teal, blk = o.black, F = (v) => v.toFixed(1);
+  const body = blk ? 'url(#gearBlack)' : teal ? 'url(#gearTeal)' : 'url(#gearBody)', lit = blk ? '#a9b4c6' : teal ? '#b5fff6' : '#ffe9a8', dk = blk ? '#000' : teal ? '#03181b' : '#1a1204';
   const w = n >= 12 ? 5 : 4;
   let g = `<path d="${gearPath(cx, cy, ro, n)}" fill="${body}" stroke="${dk}" stroke-width="${F(Math.max(1, ro * 0.018))}" stroke-linejoin="round"/>`;
   g += `<path d="${gearPath(cx, cy, ro * 0.985, n)}" fill="none" stroke="${lit}" stroke-opacity=".28" stroke-width="${F(Math.max(.8, ro * 0.01))}" transform="translate(${F(-ro * 0.012)} ${F(-ro * 0.012)})"/>`;   // arête éclairée
@@ -64,6 +64,8 @@ function gear(cx, cy, ro, n, o = {}) {
 const GEAR_DEFS = `<defs>
   <radialGradient id="gearBody" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2b1d08"/><stop offset=".4" stop-color="#5f4418"/><stop offset=".72" stop-color="#a47c33"/><stop offset=".92" stop-color="#d9b45b"/><stop offset="1" stop-color="#8f6d28"/></radialGradient>
   <radialGradient id="gearTeal" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#04181b"/><stop offset=".45" stop-color="#0d4448"/><stop offset=".8" stop-color="#2a8d8b"/><stop offset="1" stop-color="#1a5f60"/></radialGradient>
+  <radialGradient id="gearBlack" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#030406"/><stop offset=".45" stop-color="#10141c"/><stop offset=".8" stop-color="#2d3646"/><stop offset="1" stop-color="#151a24"/></radialGradient>
+  <radialGradient id="gearSpec" cx="30%" cy="24%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <radialGradient id="gearHub" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#f6e3a6"/><stop offset=".5" stop-color="#a47c33"/><stop offset="1" stop-color="#3b2a0d"/></radialGradient></defs>`;
 
 function buildBackground() {
@@ -129,6 +131,34 @@ const Sfx = (() => {
 })();
 ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => Sfx.prepare(), { once: true, passive: true }));
 
+
+/* gros engrenage d'or réaliste = bouton « maintenir pour voir mes cartes » ; petits engrenages = indices (carte face visible) */
+function holdGearSvg() {
+  const c = 32, ro = 30;
+  return `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">${GEAR_DEFS}${gear(c, c, ro, 14, { dur: 7, dir: 1, op: 1 })}
+    <circle cx="${c}" cy="${c}" r="${ro}" fill="url(#gearSpec)" pointer-events="none"/>
+    <circle cx="${c}" cy="${c}" r="${ro * 0.4}" fill="url(#gearHub)" stroke="#1a1204" stroke-width="1.4"/>
+    <path d="M${c - 9.5} ${c} Q${c} ${c - 8.5} ${c + 9.5} ${c} Q${c} ${c + 8.5} ${c - 9.5} ${c}Z" fill="#fff3c4" stroke="#3b2a0d" stroke-width="1.3"/>
+    <circle cx="${c}" cy="${c}" r="3.6" fill="#3b2a0d"/><circle cx="${c - 1.1}" cy="${c - 1.1}" r="1.1" fill="#fff"/></svg>`;
+}
+const miniGearSvg = (st, bonus) => `<svg class="mini ${st}${bonus ? ' bonus' : ''}" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${gear(12, 12, 11, 9, { dur: 20, op: 1, black: st === 'off' })}</svg>`;
+
+/* popup d'explication d'un défi */
+function showRulePopup(qi, r) {
+  const old = document.getElementById('rulePop'); if (old) old.remove();
+  const pos = ((qi - state.needle + QUARTERS) % QUARTERS) + 1, col = r.color ? COLOR_NAME[r.color] : null;
+  const what = r.color
+    ? `Il faut exactement <b>${r.n}</b> carte${r.n > 1 ? 's' : ''} <b>${col}</b>${r.n > 1 ? 's' : ''} devant ce quartier.`
+    : `Il faut exactement <b>${r.n}</b> carte${r.n > 1 ? 's' : ''} devant ce quartier, Solaires ou Lunaires, peu importe.`;
+  const d = document.createElement('div'); d.id = 'rulePop';
+  d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>Défi du quartier n°${pos}</h3>
+    <div class="popChip">${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}</div><p>${what}</p>
+    <ul><li><b>${r.n}×</b> : le nombre de cartes à poser</li><li><b>${COLOR_GLYPH.solar}</b> Solaire : carte à fond clair</li><li><b>${COLOR_GLYPH.lunar}</b> Lunaire : carte à fond sombre</li>${state.level.noLimit ? '<li><b>∞</b> : pas de plafond à 24 sur cette horloge</li>' : ''}</ul>
+    <p class="dim">Rappel : les valeurs doivent croître (≥) dans le sens horaire, à partir de l’aiguille.</p><button class="btn" type="button">Compris</button></div>`;
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
+  document.body.append(d);
+}
+
 /* =============================  PLATEAU  ============================= */
 function buildStage() {
   stage.innerHTML = '';
@@ -151,8 +181,11 @@ function buildStage() {
   const layer = el('div'); layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   stage.append(layer);
   q.forEach((x) => stage.append(x.hit));
-  const hold = el('button', 'holdBtn', '👁 Maintenir pour voir mes cartes'); hold.type = 'button';
-  const setPeek = (v) => { if (state.peek !== v) { state.peek = v; renderStage(); } };
+  const dock = el('div', 'gearDock');
+  const hold = el('button', 'gearBtn'); hold.type = 'button'; hold.setAttribute('aria-label', 'Maintenir pour voir mes cartes'); hold.innerHTML = holdGearSvg();
+  const side = el('div', 'gearSide'), minis = el('div', 'miniGears'), cap = el('span', 'gearCap', 'Maintenir pour voir mes cartes');
+  side.append(minis, cap); dock.append(hold, side);
+  const setPeek = (v) => { if (state.peek !== v) { state.peek = v; hold.classList.toggle('on', v); renderStage(); } };
   hold.addEventListener('pointerdown', (ev) => { ev.preventDefault(); try { hold.setPointerCapture(ev.pointerId); } catch (_) {} setPeek(true); });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach((t) => hold.addEventListener(t, () => setPeek(false)));
   hold.addEventListener('contextmenu', (ev) => ev.preventDefault());
@@ -160,8 +193,8 @@ function buildStage() {
   hold.addEventListener('keyup', () => setPeek(false));
   const snd = el('button', 'sndBtn', Sfx.muted ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Son de la résolution';
   snd.addEventListener('click', () => { snd.textContent = Sfx.toggle() ? '🔇' : '🔊'; });
-  stage.append(hold, snd);
-  parts = { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer, hold, gkey: '' };
+  stage.append(dock, snd);
+  parts = { clock, svg, svgTop, gearOut, gearIn, cones, needle, q, layer, hold, minis, gkey: '', tkey: '' };
   cardEls.clear();
 }
 
@@ -257,6 +290,14 @@ function renderStage() {
   svgTop.innerHTML = t;
   svg.innerHTML = s;
   {
+    const total = state.rappel + state.bonus, used = Math.min(total, state.faceUsed), tk = `${total}|${used}|${state.bonus}`;
+    if (parts.tkey !== tk) {
+      parts.tkey = tk;
+      parts.minis.innerHTML = Array.from({ length: total }, (_, i) => miniGearSvg(i < total - used ? 'on' : 'off', i >= state.rappel)).join('');
+      parts.minis.title = `${total - used} indice${total - used > 1 ? 's' : ''} restant${total - used > 1 ? 's' : ''} sur ${total}`;
+    }
+  }
+  {
     cones.setAttribute('width', g.S); cones.setAttribute('height', g.S); cones.setAttribute('viewBox', `0 0 ${g.S} ${g.S}`);
     const rOut = g.S * 0.75;
     let k = `<defs><radialGradient id="coneG" cx="${g.c}" cy="${g.c}" r="${rOut}" gradientUnits="userSpaceOnUse"><stop offset="${(g.R / rOut).toFixed(3)}" stop-color="#f3dc9a" stop-opacity="1"/><stop offset=".62" stop-color="#f3dc9a" stop-opacity=".35"/><stop offset=".68" stop-color="#f3dc9a" stop-opacity="0"/></radialGradient></defs>`;
@@ -315,7 +356,7 @@ function renderStage() {
     Q.badge.hidden = !r;
     if (r) {
       Q.badge.innerHTML = `${r.n}×${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`;
-      Q.badge.className = 'badge ' + (r.color || ''); Q.badge.title = describeRule(r);
+      Q.badge.className = 'badge ' + (r.color || ''); Q.badge.title = 'Toucher pour voir l’explication'; Q.badge.onclick = () => showRulePopup(qi, r);
       const rb = g.R + g.gap / 2;                            // défi posé dans le cône du quartier, derrière les cartes
       Q.badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
       Q.badge.style.left = g.c + u.x * rb + 'px'; Q.badge.style.top = g.c + u.y * rb + 'px';
@@ -402,7 +443,6 @@ function renderPanel() {
       <p class="dim">Partie locale sur un seul appareil. Placez 12 cartes face cachée autour de l’horloge, puis révélez-les dans le sens horaire : les valeurs doivent croître.</p>
       <div>
         <div class="field"><span>Joueurs</span><span class="seg">${[2, 3, 4].map((n) => `<button data-a="set" data-k="nPlayers" data-v="${n}" class="${state.nPlayers === n ? 'on' : ''}">${n}</button>`).join('')}</span></div>
-        <div class="field"><span>Cartes face visible <small class="dim">(jeton Rappel)</small></span><span class="seg">${[1, 2, 3].map((n) => `<button data-a="set" data-k="rappel" data-v="${n}" class="${state.rappel === n ? 'on' : ''}">${n}</button>`).join('')}</span></div>
         <div class="field"><span>Aiguille <small class="dim">(avant le n°)</small></span><span class="seg">${[0, 1, 2, 3, 4, 5].map((n) => `<button data-a="needle" data-v="${n}" class="${state.needle === n ? 'on' : ''}">${n + 1}</button>`).join('')}</span></div>
         <div class="field"><span>Décalage des quartiers</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="offset" data-a="offset" min="-30" max="60" step="5" value="${state.offset}" style="width:120px;accent-color:var(--gold)"><b id="offVal" style="width:42px;text-align:right">${state.offset}°</b></span></div>
         <div class="field"><span>Écran de passage <small class="dim">(mains cachées entre amis)</small></span><label class="switch"><input type="checkbox" id="cover" ${state.cover ? 'checked' : ''} data-a="cover"></label></div>
@@ -439,13 +479,13 @@ function renderPanel() {
       h += `<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${turnName}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
         <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>`;
       if (can) {
-        h += `<div class="row" style="justify-content:space-between"><label class="switch"><input type="checkbox" id="face" data-a="face" ${state.pendingFace ? 'checked' : ''} ${left <= 0 ? 'disabled' : ''}> Poser face visible</label><span class="dim">${left} restante${left > 1 ? 's' : ''} ${tokensHtml()}</span></div>`;
+        h += `<div class="row" style="justify-content:space-between"><label class="switch"><input type="checkbox" id="face" data-a="face" ${state.pendingFace ? 'checked' : ''} ${left <= 0 ? 'disabled' : ''}> Poser face visible</label><span class="dim">${left} indice${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}</span></div>`;
         if (state.pending) {
           const c = state.cards[state.pending.cardId] || cardFromId(state.pending.cardId);
           const n = ((state.pending.quarter - state.needle + QUARTERS) % QUARTERS) + 1;
           h += `<div class="row"><button class="btn" data-a="confirm">Poser ${cardLabel(c)} devant le quartier n°${n}${state.pendingFace ? ' (visible)' : ''}</button><button class="btn alt" data-a="cancel">Annuler</button></div>`;
         } else h += `<p class="dim">${state.selected ? 'Touchez le quartier où poser la carte.' : 'Choisissez une carte, puis un quartier.'}</p>`;
-      } else h += `<p class="dim">Tu peux regarder ta main en attendant ton tour. ${left} carte${left > 1 ? 's' : ''} face visible restante${left > 1 ? 's' : ''} ${tokensHtml()}</p>`;
+      } else h += `<p class="dim">Tu peux regarder ta main en attendant ton tour. ${left} indice${left > 1 ? 's' : ''} (carte face visible) restant${left > 1 ? 's' : ''}.</p>`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
   }
@@ -461,7 +501,7 @@ function renderPanel() {
     h = `${stepsHtml('result')}<div class="banner ${r.success ? 'ok' : 'no'}">${r.success ? '✓ Épreuve réussie !' : '✗ Épreuve ratée'}</div>
       <ul class="checks">${r.checks.map((c, i) => `<li class="${c.ok ? 'ok' : 'no'}" style="animation-delay:${i * 120}ms"><span class="ic">${c.ok ? '✓' : '✗'}</span><span>${c.label}${c.detail ? `<small>${c.detail}</small>` : ''}</span></li>`).join('')}</ul>`;
     if (state.demo) h += `<p class="note">Exemple du livret : 3 · 8 · 11 · 11 · 20 · 24.</p>`;
-    else if (!r.success) h += `<p class="note">Un jeton Bonus est retourné : <b>+1 carte face visible</b> aux prochaines tentatives (${state.bonus}/3).</p>`;
+    else if (!r.success) h += `<p class="note">Défaite : <b>+1 indice</b> (carte face visible) à la prochaine partie, ${state.bonus}/3 indices bonus.</p>`;
     h += `<div class="row">`;
     if (!state.demo) {
       if (host) {
@@ -565,7 +605,7 @@ function syncGame(lob) {
   const key = g.levelId + '#' + g.attempt;
   if (state.key !== key) { state.key = key; state.animStarted = false; resetBoard(); }
 
-  state.rappel = meta.rappel; state.bonus = g.bonus || 0; state.faceUsed = g.faceUsed || 0; state.attempts = g.attempt; state.lotB = !!g.lotB;
+  state.bonus = g.bonus || 0; state.faceUsed = g.faceUsed || 0; state.attempts = g.attempt; state.lotB = !!g.lotB;
   state.players = order.map((u) => ({
     uid: u, name: (pm[u] || {}).name || '?',
     hand: arr((g.hands || {})[u]).map(cardFromId), reserve: arr((g.reserve || {})[u]).map(cardFromId), played: ((g.played || {})[u]) || 0,

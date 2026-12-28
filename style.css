@@ -195,3 +195,26 @@ body[data-view=screens] #btnReset{display:none}
   .cover{padding:2px 0;gap:8px}
 }
 @media (max-width:919px) and (max-height:700px){.hc{max-width:52px}}
+
+/* ---------- engrenage-bouton + indices ---------- */
+.gearDock{position:absolute;left:0;bottom:0;z-index:120;display:flex;align-items:center;gap:8px}
+.gearBtn{width:64px;height:64px;padding:0;border:0;background:none;border-radius:50%;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.7));transition:transform .12s,filter .2s;flex:none}
+.gearBtn .gear{animation-play-state:paused}
+.gearBtn.on{transform:scale(.94);filter:drop-shadow(0 0 10px rgba(255,214,102,.9)) drop-shadow(0 2px 3px rgba(0,0,0,.7))}
+.gearBtn.on .gear{animation-play-state:running}
+.gearSide{display:flex;flex-direction:column;gap:3px;min-width:0}
+.miniGears{display:flex;gap:3px;flex-wrap:wrap;max-width:210px}
+.mini{filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+.mini .gear{animation:none}
+.mini.off{opacity:.95}
+.mini.bonus.on{filter:drop-shadow(0 0 4px rgba(127,212,154,.9)) drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+.gearCap{font:11px system-ui;color:var(--dim)}
+#rulePop{position:fixed;inset:0;z-index:1000;background:rgba(2,4,10,.7);display:flex;align-items:center;justify-content:center;padding:18px}
+.popBox{max-width:360px;width:100%;background:#0b1328;border:1.5px solid var(--gold);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+.popBox h3{margin:0;font:700 18px Georgia,serif;color:var(--gold2);text-transform:none;letter-spacing:0}
+.popBox ul{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.popBox p{margin:0}
+.popChip{align-self:center;font:700 26px system-ui;color:var(--gold2);background:rgba(7,14,30,.92);border:1.5px solid var(--gold);border-radius:999px;padding:4px 18px}
+.badge{pointer-events:auto!important;cursor:pointer}
+@media (max-width:919px){.gearBtn{width:58px;height:58px}.miniGears .mini{width:22px;height:22px}.gearCap{font-size:10px}}

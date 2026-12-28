@@ -6,7 +6,7 @@ const Online = (() => {
   const KEY = 'synchronos:pseudo';
   let pseudo = ''; try { pseudo = localStorage.getItem(KEY) || ''; } catch { /* stockage indisponible */ }
   let code = null, unsubLob = null, unsubList = null, flash = '';
-  const form = { name: '', max: 4, rappel: 2, levels: LEVELS.map((l) => l.id) };
+  const form = { name: '', max: 4, levels: LEVELS.map((l) => l.id) };
 
   const setView = (v) => { document.body.dataset.view = v; $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
@@ -47,7 +47,6 @@ const Online = (() => {
         <label class="lab" for="rname">Nom du salon</label>
         <input id="rname" maxlength="30" value="${esc(form.name)}">
         <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
-        <div class="field"><span>Cartes face visible <small class="dim">(jeton Rappel)</small></span>${seg('rappel', [1, 2, 3], form.rappel)}</div>
         <div><h3>Pendules à faire</h3>
           ${LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${form.levels.includes(l.id) ? 'checked' : ''}> ${esc(l.title)}</label>`).join('')}
           <p class="dim" style="font-size:12px;margin:4px 0 0">D’autres horloges arriveront avec les prochains niveaux.</p></div>
@@ -61,7 +60,7 @@ const Online = (() => {
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
     await db.set(`${BASE}/${c}`, {
-      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, rappel: form.rappel, levels, status: 'waiting', createdAt: now, updatedAt: now },
+      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, status: 'waiting', createdAt: now, updatedAt: now },
       players: { [uid]: { name: pseudo, joinedAt: now } },
     });
     db.onDisconnectRemove(`${BASE}/${c}`);
@@ -82,7 +81,7 @@ const Online = (() => {
         return `<div class="lobby">
           <div class="lh"><b>${esc(l.meta.name)}</b><span class="dim">code ${esc(c)}</span></div>
           <div class="dim">Hôte : ${esc(l.meta.hostName)} · Joueurs ${pl.length}/${l.meta.maxPlayers} : ${pl.map((p) => esc(p.name)).join(', ')}</div>
-          <div class="dim">Pendules : ${levelNames(l.meta.levels)} · Cartes face visible : ${l.meta.rappel}</div>
+          <div class="dim">Pendules : ${levelNames(l.meta.levels)}</div>
           <button class="btn" data-n="join" data-c="${esc(c)}" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'Rejoindre'}</button></div>`;
       }).join('') : `<p class="dim">Aucun salon ouvert pour l’instant. Demande à un ami d’en créer un, ou crée le tien.</p>`;
     });
@@ -128,7 +127,6 @@ const Online = (() => {
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
         <div class="field"><span>Pendules</span><b>${levelNames(m.levels)}</b></div>
-        <div class="field"><span>Cartes face visible</span><b>${m.rappel}</b></div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
             ${host && p.uid !== uid ? `<button class="ghost" data-n="kick" data-u="${esc(p.uid)}">Retirer</button>` : ''}</li>`).join('')}</ul></div>
@@ -157,13 +155,12 @@ const Online = (() => {
   }
 
   function playCard(cardId, q, faceUp) {
-    const rappel = state.net.lob.meta.rappel;
     return db.tx(gamePath(), (g) => {
       if (!g || g.phase !== 'pose' || g.turn !== uid) return undefined;
       const hand = arr((g.hands || {})[uid]);
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
-      if (faceUp && (g.faceUsed || 0) >= rappel + (g.bonus || 0)) faceUp = false;
+      if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
       g.hands = g.hands || {}; g.reserve = g.reserve || {}; g.played = g.played || {};
       g.hands[uid] = hand.filter((id) => id !== cardId);
       g.placements = arr(g.placements);
