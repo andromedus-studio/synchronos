@@ -9,8 +9,8 @@ const frontSrc = (c) => `card_${c.color}_${pad2(c.value)}.webp`;
 const backSrc = (color) => `card_back_${color}.webp`;
 const cardLabel = (c) => `${COLOR_GLYPH[c.color]} ${c.value}`;
 
-/* Aiguille (needle.webp 189×598) : pivot = boucle, à 49,8 % / 80,1 % */
-const NEEDLE = { fx: 94.1 / 189, fy: 479 / 598, ratio: 189 / 598, tipToPivot: 0.30 };
+/* Aiguille (needle.svg 189×598) : pivot = anneau, à 49,8 % / 80,1 % */
+const NEEDLE = { fx: 94.1 / 189, fy: 479 / 598, ratio: 189 / 598, tipToPivot: 0.40 };
 
 const state = {
   mode: 'local',                // local | online
@@ -203,7 +203,7 @@ function buildStage() {
   stage.innerHTML = '';
   const clock = el('img', 'clockImg'); clock.src = 'clock_face.webp'; clock.alt = 'Horloge';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sectors');
-  const needle = el('img', 'needle'); needle.src = 'needle.webp'; needle.alt = 'Aiguille';
+  const needle = el('img', 'needle'); needle.src = 'needle.svg?v=20261228-2310'; needle.alt = 'Aiguille';
   const mk = (cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', cls); return e; };
   const gearOut = mk('sectors gearsOut'), gearIn = mk('sectors gearsIn'), svgTop = mk('sectors');
   const cones = mk('sectors cones'); cones.style.overflow = 'hidden';
@@ -307,7 +307,8 @@ function renderStage() {
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
   svg.innerHTML = s;
-  parts.dock.style.width = g.S + 'px'; parts.chat.hidden = !isOnline(); Chat.refreshDot();
+  parts.dock.style.width = g.S + 'px'; parts.chat.hidden = !(isOnline() && (state.phase === 'discussion' || state.phase === 'result'));
+  if (parts.chat.hidden) Chat.close(); else Chat.refreshDot();
   {
     const total = state.rappel + state.bonus, used = Math.min(total, state.faceUsed), res = Math.min(total - used, state.glow.size), tk = `${total}|${used}|${state.bonus}|${res}`;
     if (parts.tkey !== tk) {
@@ -481,7 +482,7 @@ function renderPanel() {
     else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
     h += `<div><h3>Cartes de chacun (dos)</h3>${handsOverview()}</div>
       <div class="hideM">${rulesBlock()}</div>
-      ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée quand chacun a joué 2 cartes.</p>' : ''}`;
+      ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
     else h += `<div class="field"><span>Qui joue la 1<sup>re</sup> carte ?</span><span class="seg">${state.players.map((_, i) => `<button data-a="starter" data-v="${i}" class="${state.starter === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>
       <button class="btn" data-a="toPose">Nous avons regardé nos cartes → Pose</button>`;
@@ -575,9 +576,7 @@ async function confirmPlay() {
   state.placements.push({ card, quarter, order: state.placements.length + 1, faceUp, owner: state.cur });
   if (faceUp) state.faceUsed++;
   state.selected = state.pending = null; state.pendingFace = false;
-  if (state.nPlayers === 2 && !state.lotB && state.players.every((x) => x.played >= 2)) {
-    state.players.forEach((x) => { x.hand.push(...x.reserve); x.reserve = []; }); state.lotB = true;
-  }
+  if (state.nPlayers === 2 && p.played === 2) { p.hand.push(...p.reserve); p.reserve = []; }
   if (state.placements.length >= 12) { state.cur = -1; renderAll(); setTimeout(() => runResolution(false), 700); return; }
   let next = (state.cur + 1) % state.nPlayers, guard = 0;
   while (!state.players[next].hand.length && guard++ < state.nPlayers) next = (next + 1) % state.nPlayers;

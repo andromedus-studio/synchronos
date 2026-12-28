@@ -36,11 +36,11 @@ const Online = (() => {
       return `<section class="chapter ${n === 4 ? 'full' : ''}">
         <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
-          const ready = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id);
+          const exists = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id), ready = exists && Progress.isUnlocked(id);
           const lv = LEVELS.find((l) => l.id === id), p = `t${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
-          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.theme === 'boss' ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
-            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !ready ? 'À venir' : lv.theme === 'boss' ? 'Boss' : 'Jouer'}</small></button>`;
+          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.theme === 'boss' ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : !exists ? ', à venir' : ready ? '' : ', verrouillée'}">
+            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !exists ? 'À venir' : !ready ? '🔒' : lv.theme === 'boss' ? 'Boss' : 'Jouer'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -63,7 +63,7 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
-      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.webp" alt=""></div>
+      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.svg?v=20261228-2310" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
       <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
@@ -80,6 +80,16 @@ const Online = (() => {
       </div>`, 'title');
   }
 
+  /* En salon, les horloges s'enchaînent : une horloge verrouillée reste cochable si la précédente est au programme. */
+  function lobbyLevels() {
+    const ok = [], open = new Set();
+    LEVELS.forEach((l, i) => {
+      if (!Progress.isUnlocked(l.id) && !(i && ok.includes(LEVELS[i - 1].id))) return;
+      open.add(l.id); if (form.levels.includes(l.id)) ok.push(l.id);
+    });
+    return { ok, open };
+  }
+
   /* ---------- Création ---------- */
   function showCreate() {
     if (!form.name) form.name = `Salon de ${pseudo}`;
@@ -91,14 +101,14 @@ const Online = (() => {
         <input id="rname" maxlength="30" value="${esc(form.name)}">
         <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
         <div><h3>Pendules à faire</h3>
-          ${LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${form.levels.includes(l.id) ? 'checked' : ''}> ${esc(l.title)}${Progress.isDone(l.id) ? ' <b class="tick">✓</b>' : ''}</label>`).join('')}
+          ${(() => { const { ok, open } = lobbyLevels(); return LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${ok.includes(l.id) ? 'checked' : ''} ${open.has(l.id) ? '' : 'disabled'}> ${esc(l.title)}${Progress.isDone(l.id) ? ' <b class="tick">✓</b>' : open.has(l.id) ? '' : ' 🔒'}</label>`).join(''); })()}
           <p class="dim" style="font-size:12px;margin:4px 0 0">D’autres horloges arriveront avec les prochains niveaux.</p></div>
         <button class="btn" data-n="open">Ouvrir le salon</button>
       </div>`, 'create');
   }
 
   async function openLobby() {
-    const levels = LEVELS.map((l) => l.id).filter((id) => form.levels.includes(id));
+    const levels = lobbyLevels().ok;
     if (!levels.length) { flash = 'Choisis au moins une pendule.'; return showCreate(); }
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
@@ -212,9 +222,7 @@ const Online = (() => {
       g.placements.push({ id: cardId, q, f: faceUp ? 1 : 0, u: uid, o: g.placements.length + 1 });
       if (faceUp) g.faceUsed = (g.faceUsed || 0) + 1;
       g.played[uid] = (g.played[uid] || 0) + 1;
-      if (order.length === 2 && !g.lotB && order.every((u) => (g.played[u] || 0) >= 2)) {
-        order.forEach((u) => { g.hands[u] = arr(g.hands[u]).concat(arr(g.reserve[u])); g.reserve[u] = []; }); g.lotB = true;
-      }
+      if (order.length === 2 && g.played[uid] === 2) { g.hands[uid] = g.hands[uid].concat(arr(g.reserve[uid])); g.reserve[uid] = []; }
       if (g.placements.length >= 12) {
         const ev = evaluate(levelById(g.levelId), g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
         g.phase = 'resolution'; g.turn = null; g.success = ev.success;
@@ -275,6 +283,7 @@ const Online = (() => {
   screens.addEventListener('change', (e) => {
     if (e.target.dataset.n === 'lvl') {
       form.levels = [...screens.querySelectorAll('[data-n=lvl]:checked')].map((x) => x.value);
+      showCreate();
     }
   });
 

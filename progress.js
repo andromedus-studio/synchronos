@@ -65,6 +65,11 @@ const Progress = (() => {
     get error() { return error; },
     get syncing() { return syncing; },
     isDone: (id) => !!done[id],
+    /* jouable : déjà réussie (même chez un ami), la première, ou celle qui suit une réussite */
+    isUnlocked(id) {
+      const all = CHAPTERS.flatMap((c) => c.clocks), i = all.indexOf(id);
+      return !!done[id] || i === 0 || (i > 0 && !!done[all[i - 1]]);
+    },
     count: () => CHAPTERS.reduce((s, c) => s + c.clocks.filter((id) => done[id]).length, 0),
     total: CHAPTERS.length * 4,
     onChange(f) { subs.add(f); },
