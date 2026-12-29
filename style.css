@@ -278,3 +278,32 @@ body[data-view=screens] #btnReset{display:none}
 .clockTile.boss.done{border-color:var(--ok)}
 .canPlace .slot.locked{animation:none;border-color:rgba(217,180,91,.2);background:none;opacity:.4}
 .hint.forced{color:var(--gold2);font-weight:700}
+
+/* ---------- salons : pendules en pastilles, compteur ---------- */
+.field{flex-wrap:wrap}
+.field>span:first-child{min-width:max-content}
+.field>b{min-width:0;overflow-wrap:anywhere;text-align:right}
+.lobby .lh b,.screen h2{overflow-wrap:anywhere;min-width:0}
+.lobby .lh span{flex:none}
+.chipRow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px;padding:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:700 14px Georgia,serif;font-style:normal;min-width:30px;height:30px;padding:0 8px;border-radius:999px;border:1px solid var(--gold);background:rgba(217,180,91,.14);color:var(--gold2);display:inline-flex;align-items:center;justify-content:center}
+.chip.boss{background:linear-gradient(#ffe27a,#c99018);color:#241a02;border-color:#ffe9a0}
+.joinWrap{position:relative;display:flex;flex-direction:column}
+.openCount{position:absolute;top:-8px;right:-6px;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:#e5534b;color:#fff;border:2px solid #0b1328;font:700 13px/22px system-ui;text-align:center}
+.openCount[hidden],.openLine[hidden]{display:none}
+.openLine{margin:-6px 0 0;text-align:center;font-size:13px;color:var(--ok)}
+
+/* accueil compact sur téléphone : jouer sans faire défiler */
+@media (max-width:560px){
+  .screen.title{gap:10px;padding-top:10px}
+  .screen.title .hero{width:130px;height:130px;margin-top:0}
+  .screen.title .heroNeedle{width:20px;height:64px;left:calc(50% - 10px);top:calc(50% - 51px)}
+  .screen.title h1{font-size:32px}
+  .screen.title .box{gap:9px;padding:12px}
+}
+
+/* ---------- bouton d'installation ---------- */
+#btnInstall{margin-left:auto}
+#btnInstall[hidden],body[data-view=game] #btnInstall{display:none}
+.stage .needle{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 5px rgba(0,0,0,.8))}

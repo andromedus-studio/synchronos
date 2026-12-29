@@ -10,7 +10,7 @@ const backSrc = (color) => `card_back_${color}.webp`;
 const cardLabel = (c) => `${COLOR_GLYPH[c.color]} ${c.value}`;
 
 /* Aiguille (needle.svg 189×598) : pivot = anneau, à 49,8 % / 80,1 % */
-const NEEDLE = { fx: 94.1 / 189, fy: 479 / 598, ratio: 189 / 598, tipToPivot: 0.40 };
+const NEEDLE = { fx: 94.1 / 189, fy: 479 / 598, ratio: 189 / 598, tipToPivot: 0.48 };
 
 const state = {
   mode: 'local',                // local | online
@@ -203,7 +203,7 @@ function buildStage() {
   stage.innerHTML = '';
   const clock = el('img', 'clockImg'); clock.src = 'clock_face.webp'; clock.alt = 'Horloge';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'sectors');
-  const needle = el('img', 'needle'); needle.src = 'needle.svg?v=20261228-2310'; needle.alt = 'Aiguille';
+  const needle = el('img', 'needle'); needle.src = 'needle.svg?v=20261229-1045'; needle.alt = 'Aiguille';
   const mk = (cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('class', cls); return e; };
   const gearOut = mk('sectors gearsOut'), gearIn = mk('sectors gearsIn'), svgTop = mk('sectors');
   const cones = mk('sectors cones'); cones.style.overflow = 'hidden';

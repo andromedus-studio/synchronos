@@ -12,7 +12,18 @@ const Online = (() => {
   const stopList = () => { unsubList?.(); unsubList = null; };
   function show(html, cls = '') { stopList(); screens.innerHTML = `<div class="screen ${cls}">${html}</div>`; setView('screens'); }
   const savePseudo = (v) => { pseudo = v.trim().slice(0, 16); try { localStorage.setItem(KEY, pseudo); } catch { /* ignoré */ } };
-  const levelNames = (ids) => arr(ids).map((id) => esc(levelById(id).title)).join(' · ');
+  /* pendules d'un salon : une ligne par chapitre, une pastille par horloge */
+  const levelChips = (ids) => CHAPTERS.map((ch) => {
+    const mine = arr(ids).filter((id) => ch.clocks.includes(id));
+    if (!mine.length) return '';
+    return `<div class="chipRow"><span>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</span><span class="chips">${mine.map((id) => {
+      const boss = levelById(id).theme === 'boss';
+      return `<i class="chip ${boss ? 'boss' : ''}">${ch.clocks.indexOf(id) + 1}${boss ? ' Boss' : ''}</i>`;
+    }).join('')}</span></div>`;
+  }).join('');
+  /* salons en attente qui ont encore une place */
+  const waiting = (all) => Object.entries(all || {}).filter(([, l]) => l && l.meta && l.meta.status === 'waiting' && Net.now() - l.meta.updatedAt < 6 * 3600e3);
+  const isOpen = ([, l]) => Object.keys(l.players || {}).length < l.meta.maxPlayers;
   const sortedPlayers = (pm) => Object.entries(pm || {}).map(([u, p]) => ({ uid: u, ...p })).sort((a, b) => a.joinedAt - b.joinedAt || (a.uid < b.uid ? -1 : 1));
   const seg = (k, vals, cur) => `<span class="seg">${vals.map((v) => `<button data-n="form" data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}">${v}</button>`).join('')}</span>`;
   const note = () => flash ? `<div class="warn">${esc(flash)}</div>` : '';
@@ -63,21 +74,30 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
-      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.svg?v=20261228-2310" alt=""></div>
+      <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.svg?v=20261229-1045" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
-      <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
-      <div class="box" id="account">${accountHtml()}</div>
       <div class="box">
         ${note()}
         <label class="lab" for="pseudo">Ton pseudo</label>
         <input id="pseudo" maxlength="16" autocomplete="off" placeholder="Choisis un pseudo" value="${esc(pseudo)}">
         <button class="btn" data-n="create" ${pseudo.length < 2 ? 'disabled' : ''}>Créer un salon</button>
-        <button class="btn" data-n="browse" ${pseudo.length < 2 ? 'disabled' : ''}>Rejoindre un salon</button>
+        <div class="joinWrap"><button class="btn" data-n="browse" ${pseudo.length < 2 ? 'disabled' : ''}>Rejoindre un salon</button><span id="openCount" class="openCount" hidden></span></div>
+        <p id="openLine" class="openLine" hidden></p>
         <button class="btn alt" data-n="local">Partie locale (test sur cet appareil)</button>
         <p class="note">${fb ? 'Serveur Firebase actif : les salons sont visibles par tous les joueurs.'
           : 'Mode test local : les salons ne sont visibles que dans les onglets de <b>ce navigateur</b>. Pour jouer à distance, renseigne <code>firebase-config.js</code> et héberge la page (GitHub Pages).'}</p>
-      </div>`, 'title');
+      </div>
+      <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
+      <div class="box" id="account">${accountHtml()}</div>`, 'title');
+    unsubList = db.on(BASE, (all) => {
+      const badge = $('#openCount'), line = $('#openLine'); if (!badge || !line) return;
+      const n = waiting(all).filter(isOpen).length;
+      badge.hidden = line.hidden = !n;
+      badge.textContent = n > 99 ? '99+' : n;
+      badge.setAttribute('aria-label', `${n} salon${n > 1 ? 's' : ''} ouvert${n > 1 ? 's' : ''}`);
+      line.textContent = n > 1 ? `${n} salons cherchent des joueurs` : '1 salon cherche des joueurs';
+    });
   }
 
   /* En salon, les horloges s'enchaînent : une horloge verrouillée reste cochable si la précédente est au programme. */
@@ -126,15 +146,14 @@ const Online = (() => {
     flash = '';
     unsubList = db.on(BASE, (all) => {
       const box = $('#lobbyList'); if (!box) return;
-      const now = Net.now();
-      const rows = Object.entries(all || {}).filter(([, l]) => l && l.meta && l.meta.status === 'waiting' && now - l.meta.updatedAt < 6 * 3600e3)
+      const rows = waiting(all)
         .sort((a, b) => b[1].meta.createdAt - a[1].meta.createdAt);
       box.innerHTML = rows.length ? rows.map(([c, l]) => {
         const pl = sortedPlayers(l.players), full = pl.length >= l.meta.maxPlayers;
         return `<div class="lobby">
           <div class="lh"><b>${esc(l.meta.name)}</b><span class="dim">code ${esc(c)}</span></div>
           <div class="dim">Hôte : ${esc(l.meta.hostName)} · Joueurs ${pl.length}/${l.meta.maxPlayers} : ${pl.map((p) => esc(p.name)).join(', ')}</div>
-          <div class="dim">Pendules : ${levelNames(l.meta.levels)}</div>
+          ${levelChips(l.meta.levels)}
           <button class="btn" data-n="join" data-c="${esc(c)}" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'Rejoindre'}</button></div>`;
       }).join('') : `<p class="dim">Aucun salon ouvert pour l’instant. Demande à un ami d’en créer un, ou crée le tien.</p>`;
     });
@@ -179,7 +198,7 @@ const Online = (() => {
       <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
-        <div class="field"><span>Pendules</span><b>${levelNames(m.levels)}</b></div>
+        <div><h3>Pendules à faire</h3>${levelChips(m.levels)}</div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
             ${host && p.uid !== uid ? `<button class="ghost" data-n="kick" data-u="${esc(p.uid)}">Retirer</button>` : ''}</li>`).join('')}</ul></div>
