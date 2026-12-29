@@ -7,7 +7,8 @@ const QUARTERS = 6;
    needle  : index du quartier de départ (l'aiguille)
    noLimit : symbole ∞ au centre = pas de plafond à 24
    quarters[i].rules : règles propres au quartier i
-     { type:'count', n:1, color:'solar' }  -> exactement n cartes (toutes de cette couleur si color) */
+     { type:'count', n:1, color:'solar' }  -> exactement n cartes (toutes de cette couleur si color)
+   turnable  : les joueurs tournent le plateau avant la pose (l'aiguille reste au nord) */
 const LEVELS = [
   {
     id: '1-1',
@@ -81,6 +82,34 @@ const LEVELS = [
       { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
     ],
   },
+  {
+    id: '3-1', chapter: 'Démesure', chapterNo: 'III', clock: 1, title: 'Démesure III · Horloge 1',
+    theme: 'marais', needle: 0, noLimit: false, turnable: true,
+    quarters: [
+      { rules: [] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'max' }] }, { rules: [] }, { rules: [{ type: 'target', v: 20 }] },
+    ],
+  },
+  {
+    id: '3-2', chapter: 'Démesure', chapterNo: 'III', clock: 2, title: 'Démesure III · Horloge 2',
+    theme: 'nenuphars', needle: 0, noLimit: false, turnable: true,
+    quarters: [
+      { rules: [{ type: 'min' }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'last' }] }, { rules: [] },
+    ],
+  },
+  {
+    id: '3-3', chapter: 'Démesure', chapterNo: 'III', clock: 3, title: 'Démesure III · Horloge 3',
+    theme: 'roseaux', needle: 0, noLimit: false, turnable: true,
+    quarters: [
+      { rules: [] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'first', n: 1 }, { type: 'first', n: 2 }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'max' }] },
+    ],
+  },
+  {
+    id: '3-4', chapter: 'Démesure', chapterNo: 'III', clock: 4, title: 'Démesure III · Horloge 4 · Boss',
+    theme: 'libellule', needle: 0, noLimit: false, turnable: true, boss: true,
+    quarters: [
+      { rules: [{ type: 'target', v: 6 }] }, { rules: [{ type: 'min', color: 'solar' }] }, { rules: [] }, { rules: [{ type: 'max', color: 'lunar' }] }, { rules: [] }, { rules: [{ type: 'count', n: 2 }] },
+    ],
+  },
 ];
 
 const COLOR_NAME = { solar: 'Solaire', lunar: 'Lunaire' };
@@ -96,6 +125,11 @@ function describeRule(r) {
   if (r.type === 'target') return `Somme la plus proche de ${r.v} parmi tous les quartiers`;
   if (r.type === 'forbid') return `Cartes ${r.values.join(', ')} interdites`;
   if (r.type === 'pair') return 'Exactement 2 cartes : 1 Solaire et 1 Lunaire';
+  if (r.type === 'last') return 'La dernière carte de la partie se pose ici';
+  if (r.type === 'max' || r.type === 'min') {
+    const which = r.color ? ` ${COLOR_NAME[r.color]}` : '';
+    return `La plus ${r.type === 'max' ? 'grande' : 'petite'} carte${which} du groupe doit être ici`;
+  }
   return '';
 }
 
@@ -103,12 +137,15 @@ const ruleLabel = (r) => r.type === 'count' ? `${r.n}×${r.color ? ' ' + COLOR_G
   : r.type === 'range' ? `${r.min}·${r.max}`
   : r.type === 'first' ? (r.n === 1 ? '1re' : r.n + 'e')
   : r.type === 'target' ? `◎ ${r.v}`
+  : r.type === 'last' ? 'Dern.'
+  : r.type === 'max' ? `▲${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`
+  : r.type === 'min' ? `▼${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`
   : r.type === 'forbid' ? `✕ ${r.values[0]}-${r.values[r.values.length - 1]}`
   : `${COLOR_GLYPH.solar}+${COLOR_GLYPH.lunar}`;
 
 /* Quartier imposé pour la prochaine carte (placed = nombre déjà posé), ou null si libre. */
 function forcedQuarter(level, needle, placed) {
-  const p = level.quarters.findIndex((q) => q.rules.some((r) => r.type === 'first' && r.n === placed + 1));
+  const p = level.quarters.findIndex((q) => q.rules.some((r) => (r.type === 'first' && r.n === placed + 1) || (r.type === 'last' && placed === 11)));
   return p < 0 ? null : (needle + p) % QUARTERS;
 }
 
@@ -118,6 +155,12 @@ function canPlaceOn(level, needle, placed, value, qi) {
   if (forced !== null && qi !== forced) return false;
   const rules = level.quarters[(qi - needle + QUARTERS) % QUARTERS].rules;
   return !rules.some((r) => r.type === 'forbid' && r.values.includes(value));
+}
+
+/* Plateau tourné de `rot` crans (sens horaire) : les défis changent de place, l'aiguille ne bouge pas. */
+function turned(level, rot) {
+  if (!level.turnable || !rot) return level;
+  return { ...level, quarters: level.quarters.map((_, p) => level.quarters[(p - rot + QUARTERS) % QUARTERS]) };
 }
 
 /* ---------- Cartes ---------- */
@@ -192,6 +235,15 @@ function evaluate(level, placements) {
     });
   }
 
+  // « la plus petite / grande du groupe » : parmi les 12 cartes de la donne (toutes posées à la fin)
+  const group = placements.map((p) => p.card);
+  const values = (color) => group.filter((c) => !color || c.color === color).map((c) => c.value).sort((a, b) => a - b);
+  // plusieurs quartiers « plus petite » sans couleur : ils se partagent les plus petites cartes
+  const minSpots = level.quarters.map((qd, p) => ({ p, hit: qd.rules.some((r) => r.type === 'min' && !r.color) })).filter((x) => x.hit);
+  const lows = minSpots.map((x) => Math.min(...quarters[(level.needle + x.p) % QUARTERS].cards.map((c) => c.card.value))).sort((a, b) => a - b);
+  const lowest = values().slice(0, minSpots.length);
+  const lowsOk = lows.every((v, k) => v === lowest[k]);
+
   // les règles de quartier sont rangées par POSITION depuis l'aiguille (0 = quartier de l'aiguille, 5 = final)
   level.quarters.forEach((qd, p) => {
     const i = (level.needle + p) % QUARTERS;
@@ -212,11 +264,21 @@ function evaluate(level, placements) {
       } else if (r.type === 'forbid') {
         const bad = cs.filter((c) => r.values.includes(c.card.value));
         ok = !bad.length; detail = `Carte interdite : ${bad.map((c) => c.card.value).join(', ')}`;
+      } else if (r.type === 'last') {
+        ok = cs.some((c) => c.order === 12); detail = 'Posée ailleurs';
+      } else if (r.type === 'max' || r.type === 'min') {
+        const vs = values(r.color), want = r.type === 'max' ? vs[vs.length - 1] : vs[0];
+        if (r.type === 'min' && !r.color && minSpots.length > 1) {
+          ok = lowsOk; detail = `Les ${minSpots.length} quartiers « ▼ » doivent contenir les cartes ${lowest.join(' et ')}`;
+        } else {
+          ok = !vs.length || cs.some((c) => c.card.value === want && (!r.color || c.card.color === r.color));
+          detail = `Attendu : ${want}${r.color ? ' ' + COLOR_NAME[r.color] : ''}`;
+        }
       } else if (r.type === 'pair') {
         ok = cs.length === 2 && cs[0].card.color !== cs[1].card.color;
         detail = cs.length !== 2 ? many : 'Deux cartes de la même couleur';
       }
-      checks.push({ id: `rule-${i}`, ok, label: `Quartier n°${pos(i)} : ${describeRule(r).toLowerCase()}`, detail: ok ? '' : detail, quarters: [i] });
+      checks.push({ id: `rule-${i}-${r.type}${r.n || ''}`, ok, label: `Quartier n°${pos(i)} : ${describeRule(r).toLowerCase()}`, detail: ok ? '' : detail, quarters: [i] });
     });
   });
 
@@ -254,10 +316,10 @@ function dealIds(order) {
   return { hands, reserve };
 }
 
-function newGameNode(order, levelId, attempt, bonus) {
+function newGameNode(order, levelId, attempt, bonus, rot) {
   const d = dealIds(order);
   return {
-    phase: 'discussion', levelId, attempt, bonus: bonus || 0, order,
+    phase: 'discussion', levelId, attempt, bonus: bonus || 0, rot: rot || 0, order,
     hands: d.hands, reserve: d.reserve,
     played: Object.fromEntries(order.map((u) => [u, 0])),
     lotB: false, starter: null, turn: null, placements: [], faceUsed: 0, success: null,

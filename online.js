@@ -49,7 +49,7 @@ const Online = (() => {
       <h3>Paramètres</h3>
       <div><h4>Profil</h4><div id="account">${accountHtml()}</div></div>
       <div><h4>Son</h4>
-        ${toggle('all', 'Son du jeu', !Bgm.muted())}
+        ${toggle('all', 'Son du jeu (tout)', Bgm.isOn('all'))}
         ${toggle('music', 'Musiques (OST)', Bgm.isOn('music'))}
         <div class="field"><span>Volume</span><span class="volBox"><input type="range" class="vol" min="0" max="100" step="5" value="${Bgm.volume()}" aria-label="Volume des musiques"><output>${Bgm.volume()} %</output></span></div>
         ${toggle('ambient', 'Ambiance', Bgm.isOn('ambient'))}
@@ -66,13 +66,9 @@ const Online = (() => {
     });
     d.addEventListener('change', (e) => {
       const k = e.target.dataset.set; if (!k) return;
-      // rallumer un son dans les paramètres annule aussi la coupure générale
-      if (k === 'all' || e.target.checked) Bgm.setMuted(!e.target.checked);
-      if (Bgm.muted()) Sfx.stop();
-      if (k === 'sfx') { if (Sfx.muted === e.target.checked) Sfx.toggle(); }
-      else if (k !== 'all') Bgm.set(k, e.target.checked);
-      d.querySelector('[data-set=all]').checked = !Bgm.muted();
-      document.querySelectorAll('.sndBtn').forEach((b) => (b.textContent = Bgm.muted() ? '🔇' : '🔊'));
+      if (k === 'all') return setAllSound(e.target.checked);
+      if (k !== 'sfx') return Bgm.set(k, e.target.checked);
+      if (Sfx.muted === e.target.checked) Sfx.toggle();
     });
     document.body.append(d);
   }
@@ -267,7 +263,7 @@ const Online = (() => {
       const hand = arr((g.hands || {})[uid]);
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
-      const lv = levelById(g.levelId);
+      const lv = turned(levelById(g.levelId), g.rot || 0);
       if (!canPlaceOn(lv, lv.needle, arr(g.placements).length, cardFromId(cardId).value, q)) return undefined;
       if (lv.noFaceUp) faceUp = false;
       if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
@@ -279,7 +275,7 @@ const Online = (() => {
       g.played[uid] = (g.played[uid] || 0) + 1;
       if (order.length === 2 && g.played[uid] === 2) { g.hands[uid] = g.hands[uid].concat(arr(g.reserve[uid])); g.reserve[uid] = []; }
       if (g.placements.length >= 12) {
-        const ev = evaluate(levelById(g.levelId), g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
+        const ev = evaluate(lv, g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
         g.phase = 'resolution'; g.turn = null; g.success = ev.success;
         g.bonus = ev.success ? 0 : Math.min(3, (g.bonus || 0) + 1);
       } else {
@@ -290,10 +286,18 @@ const Online = (() => {
     });
   }
 
+  /* tourner le plateau : n'importe quel joueur, tant que la pose n'a pas commencé */
+  function turnBoard(dir) {
+    return db.tx(gamePath(), (g) => {
+      if (!g || g.phase !== 'discussion') return undefined;
+      g.rot = ((g.rot || 0) + dir + QUARTERS) % QUARTERS; return g;
+    });
+  }
+
   async function retry(nextLevel) {
     const N = state.net, g = N.lob.game, lv = arr(N.lob.meta.levels);
     const node = nextLevel ? newGameNode(arr(g.order), lv[N.levelIdx + 1], 1, 0)
-      : newGameNode(arr(g.order), g.levelId, (g.attempt || 1) + 1, g.success ? 0 : g.bonus || 0);
+      : newGameNode(arr(g.order), g.levelId, (g.attempt || 1) + 1, g.success ? 0 : g.bonus || 0, g.rot || 0);
     await db.set(gamePath(), node);
   }
 
@@ -340,6 +344,6 @@ const Online = (() => {
     return db.set(`${BASE}/${code}/chat/${key}`, { u: uid, n: pseudo || 'Joueur', t: String(text).slice(0, 200), at: Net.now() });
   }
 
-  return { showTitle, leave, claimStart, playCard, retry, sendChat };
+  return { showTitle, leave, claimStart, turnBoard, playCard, retry, sendChat };
 })();
 Online.showTitle();

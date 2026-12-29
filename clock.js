@@ -1,8 +1,13 @@
 /* Synchronos — cadran original « Désert de nuit » (SVG) : laiton, ciel étoilé, dunes, sablier.
-   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor
+   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule
    clockHub(R, noLimit, p, noFaceUp) : médaillon central (dessiné au-dessus des séparateurs) */
 const FOREST = ['sapins', 'lac', 'sousbois', 'arbredor'];
+const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
 const THEMES = {
+  marais:    { brass: ['#f7dfa0', '#b8863a', '#e8c675', '#6e4a1c'], leather: ['#1d4a48', '#0a201f'], sky: ['#0b2f3c', '#17585c', '#2d7b66'] },
+  nenuphars: { brass: ['#ffe7ae', '#c48d37', '#f2cd78', '#7a501a'], leather: ['#24504a', '#0d2421'], sky: ['#0d3a52', '#1f6c74', '#4b9a78'] },
+  roseaux:   { brass: ['#fbdc92', '#a9752a', '#e0b45c', '#5e3b10'], leather: ['#3a4a2a', '#161e0e'], sky: ['#10302a', '#2c5c3c', '#6f8a3a'] },
+  libellule: { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#8a6414', '#3d2704'], sky: ['#06262e', '#0f4f50', '#1f7a62'] },
   sapins:   { brass: ['#f7dfa0', '#b8863a', '#e8c675', '#6e4a1c'], leather: ['#1f3a24', '#0c1a10'], sky: ['#04121a', '#0e3a40', '#2f7060'] },
   lac:      { brass: ['#ffe7ae', '#c48d37', '#f2cd78', '#7a501a'], leather: ['#24443a', '#0e201b'], sky: ['#23485a', '#6fa08a', '#e6d7a0'] },
   sousbois: { brass: ['#fbdc92', '#a9752a', '#e0b45c', '#5e3b10'], leather: ['#33421c', '#151d0a'], sky: ['#0a1408', '#1f3d18', '#46682a'] },
@@ -29,7 +34,7 @@ function clockArt(R, theme = 'nuit', p = '') {
     <filter id="${p}cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter></defs>`;
   // boîtier : laiton, couronne de cuir, graduations et rivets
   s += circle(0.985, `fill="url(#${p}brass)" filter="url(#${p}cs)"`);
-  if (theme === 'boss' || theme === 'arbredor') for (let i = 0; i < 24; i++) {
+  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule') for (let i = 0; i < 24; i++) {
     const [x1, y1] = pt(R * 0.97, i * 15 - 4), [x2, y2] = pt(R * 1.07, i * 15), [x3, y3] = pt(R * 0.97, i * 15 + 4);
     s += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}Z" fill="url(#${p}brass)"/>`;
   }
@@ -67,7 +72,8 @@ function clockArt(R, theme = 'nuit', p = '') {
     for (let i = 0; i < 90; i++) s += `<circle cx="${f(R * 0.3 + ((i * 97) % 140) * R * 0.01)}" cy="${f(R * 0.28 + ((i * 53) % 90) * R * 0.01)}" r="${i % 8 ? 0.9 : 2}" fill="#fff4c2" opacity="${(0.4 + (i % 5) * 0.14).toFixed(2)}"/>`;
     s += `<path d="M${X(-0.34)} ${Y(-0.56)}H${X(0.34)}C${X(0.34)} ${Y(-0.24)} ${X(0.05)} ${Y(-0.12)} ${X(0.05)} ${Y(0)}S${X(0.34)} ${Y(0.24)} ${X(0.34)} ${Y(0.56)}H${X(-0.34)}C${X(-0.34)} ${Y(0.24)} ${X(-0.05)} ${Y(0.12)} ${X(-0.05)} ${Y(0)}S${X(-0.34)} ${Y(-0.24)} ${X(-0.34)} ${Y(-0.56)}Z" fill="#fff0b0" fill-opacity=".22" stroke="#fff0b0" stroke-width="${f(Math.max(1.5, R * 0.022))}" stroke-linejoin="round"/>`;
   }
-  if (!FOREST.includes(theme)) {
+  if (MARSH.includes(theme)) s += marshArt(R, theme);
+  else if (!FOREST.includes(theme)) {
   s += `<path d="M${X(-0.8)} ${Y(0.24)} Q${X(-0.35)} ${Y(-0.02)} ${X(0.08)} ${Y(0.22)} T${X(0.8)} ${Y(0.14)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneFar)"/>`;
   s += `<path d="M${X(-0.8)} ${Y(0.46)} Q${X(-0.2)} ${Y(0.44)} ${X(0.2)} ${Y(0.3)} Q${X(0.5)} ${Y(0.2)} ${X(0.8)} ${Y(0.42)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneMid)"/>`;
   s += `<path d="M${X(-0.8)} ${Y(0.42)} Q${X(-0.42)} ${Y(0.34)} ${X(-0.12)} ${Y(0.56)} T${X(0.8)} ${Y(0.62)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneNear)"/>`;
@@ -104,6 +110,58 @@ function clockArt(R, theme = 'nuit', p = '') {
   }
   s += `</g>`;
   s += circle(0.73, `fill="none" stroke="#3a2710" stroke-width="${f(Math.max(1.5, R * 0.014))}"`);
+  return s;
+}
+
+/* Marais vus d'en haut (dessin original) : sans haut ni bas, pour que le plateau puisse tourner. */
+function marshArt(R, theme) {
+  const f = (n) => n.toFixed(1), X = (k) => f(R + R * k), rad = (d) => (d * Math.PI) / 180;
+  const at = (r, d) => [r * Math.sin(rad(d)), -r * Math.cos(rad(d))];
+  const dot = (x, y, r, c, o = 1) => `<circle cx="${X(x)}" cy="${X(y)}" r="${f(R * r)}" fill="${c}" opacity="${o}"/>`;
+  const turn = (x, y, a, body) => `<g transform="translate(${X(x)} ${X(y)}) rotate(${f(a)}) scale(${f(R)})">${body}</g>`;   // dessin en unités de rayon
+  const pad = (r, d, size, a, c) => {                               // feuille de nénuphar, encoche et nervures
+    const [x, y] = at(r, d);
+    let veins = '';
+    for (let k = 40; k < 340; k += 40) { const [vx, vy] = at(size * 0.82, k); veins += `<path d="M0 0L${vx.toFixed(3)} ${vy.toFixed(3)}" stroke="#d6f0b8" stroke-opacity=".3" stroke-width=".008"/>`; }
+    const [ax, ay] = at(size, 16), [bx, by] = at(size, -16);
+    return turn(x, y, a, `<path d="M0 0L${ax.toFixed(3)} ${ay.toFixed(3)}A${size} ${size} 0 1 1 ${bx.toFixed(3)} ${by.toFixed(3)}Z" fill="${c}" stroke="#0c2a22" stroke-width=".012"/>${veins}`);
+  };
+  const leaf = (r, d, len, a, c) => { const [x, y] = at(r, d); return turn(x, y, a, `<path d="M0 ${-len}Q${len * 0.22} 0 0 ${len}Q${-len * 0.22} 0 0 ${-len}Z" fill="${c}"/><path d="M0 ${-len * 0.85}V${len * 0.85}" stroke="#e8f6c8" stroke-opacity=".3" stroke-width=".006"/>`); };
+  const drop = (r, d, size) => { const [x, y] = at(r, d); return dot(x, y, size, '#7fd6c8', 0.85) + dot(x - size * 0.3, y - size * 0.3, size * 0.3, '#f4fffb'); };
+  const flower = (r, d, size) => {
+    const [x, y] = at(r, d);
+    let p = '';
+    for (let k = 0; k < 8; k++) p += `<ellipse cx="0" cy="${-size * 0.6}" rx="${size * 0.26}" ry="${size * 0.6}" fill="${k % 2 ? '#ffe9f0' : '#f3b9cd'}" transform="rotate(${k * 45})"/>`;
+    return turn(x, y, d, p + `<circle r="${size * 0.3}" fill="#ffd45a"/>`);
+  };
+  const reed = (r, d, len) => { const [x, y] = at(r, d); return turn(x, y, d + 180, `<path d="M0 0Q.05 ${-len / 2} 0 ${-len}" fill="none" stroke="#9ec46a" stroke-width=".018" stroke-linecap="round"/><rect x="-.028" y="${-len * 1.02}" width=".056" height="${len * 0.3}" rx=".028" fill="#8a5a2a"/>`); };
+  const bug = (r, d, size, c) => { const [x, y] = at(r, d); return turn(x, y, d + 90, `<g transform="scale(${size})"><path d="M-.7-.5L-1.2-.9M-.8 0H-1.3M-.7.5L-1.2.9M.7-.5L1.2-.9M.8 0H1.3M.7.5L1.2.9" stroke="#3a2710" stroke-width=".14" fill="none"/><ellipse rx=".75" ry="1" fill="${c}" stroke="#3a2710" stroke-width=".12"/><path d="M0-.55V1" stroke="#3a2710" stroke-width=".12"/><circle cy="-1.05" r=".36" fill="#3a2710"/></g>`); };
+  const dragonfly = (size, gold) => {
+    const wing = (sx, sy, a, l) => `<g transform="scale(${sx} ${sy})"><ellipse cx="${l}" cy="0" rx="${l}" ry="${l * 0.22}" transform="rotate(${a})" fill="${gold ? '#ffe9a0' : '#bdf3ea'}" fill-opacity=".42" stroke="#ffd978" stroke-width=".009"/><path d="M0 0L${l * 1.8} 0M${l * 0.5} 0L${l * 0.9} ${-l * 0.16}M${l} 0L${l * 1.45} ${l * 0.14}" transform="rotate(${a})" stroke="#ffd978" stroke-width=".006" fill="none"/></g>`;
+    let body = '';
+    for (let k = 0; k < 7; k++) body += `<ellipse cx="0" cy="${0.1 + k * 0.062}" rx="${0.042 - k * 0.0035}" ry=".034" fill="${k % 2 ? '#2f8f86' : '#e0a92c'}"/>`;
+    return turn(0, 0, 0, `<g transform="scale(${size})">${[1, -1].map((sx) => wing(sx, 1, -20, 0.3) + wing(sx, 1, 22, 0.24)).join('')}${body}<ellipse rx=".075" ry=".12" fill="#2f8f86" stroke="#ffd978" stroke-width=".01"/><circle cx="-.045" cy="-.13" r=".04" fill="#e0a92c"/><circle cx=".045" cy="-.13" r=".04" fill="#e0a92c"/></g>`);
+  };
+  let s = '';
+  for (let i = 1; i <= 6; i++) s += `<circle cx="${X((i % 3 - 1) * 0.22)}" cy="${X((i % 2 ? 1 : -1) * 0.14)}" r="${f(R * (0.14 + i * 0.1))}" fill="none" stroke="#bfeee0" stroke-opacity=".12" stroke-width="${f(Math.max(0.8, R * 0.008))}" stroke-dasharray="${f(R * 0.22)} ${f(R * 0.09)}"/>`;
+  for (let i = 0; i < 40; i++) { const [x, y] = at(0.12 + ((i * 37) % 60) / 100, i * 137); s += dot(x, y, i % 7 ? 0.006 : 0.012, '#d8ffd0', 0.45); }
+  if (theme === 'marais') {                 // grandes feuilles et scarabée
+    s += pad(0.46, 300, 0.27, 40, '#3f7f4a') + pad(0.5, 130, 0.3, 200, '#2f6b45') + pad(0.55, 40, 0.18, 110, '#5a9a52');
+    for (let k = 0; k < 6; k++) s += leaf(0.56, 215 + k * 12, 0.17, k * 26 - 60, k % 2 ? '#1f5a40' : '#3d8a5a');
+    s += drop(0.42, 60, 0.085) + drop(0.52, 175, 0.05) + drop(0.34, 255, 0.03) + bug(0.4, 345, 0.09, '#e59a3a');
+  } else if (theme === 'nenuphars') {       // nénuphars en fleur
+    s += pad(0.47, 20, 0.24, 160, '#3f7f4a') + pad(0.46, 140, 0.29, 20, '#4e9457') + pad(0.48, 262, 0.26, 290, '#336f48') + pad(0.56, 80, 0.13, 40, '#6aa85c') + pad(0.54, 205, 0.11, 100, '#6aa85c');
+    s += flower(0.42, 130, 0.13) + flower(0.5, 285, 0.1) + flower(0.55, 30, 0.07) + drop(0.4, 75, 0.045) + drop(0.34, 215, 0.035) + bug(0.33, 340, 0.06, '#ffd45a');
+  } else if (theme === 'roseaux') {         // couronne de roseaux
+    for (let i = 0; i < 24; i++) s += leaf(0.64 - (i % 3) * 0.04, i * 15, 0.14 + (i % 4) * 0.025, i * 15 + (i % 2 ? 22 : -18), ['#2c6a3c', '#4f8c3f', '#79a94a'][i % 3]);
+    for (let i = 0; i < 9; i++) s += reed(0.74, i * 40 + 12, 0.3 + (i % 3) * 0.07);
+    s += pad(0.3, 300, 0.15, 60, '#3f7f4a') + pad(0.34, 120, 0.13, 220, '#4e9457') + drop(0.3, 45, 0.05) + bug(0.36, 200, 0.065, '#e59a3a');
+    s += turn(0.24, -0.26, 35, `<g transform="scale(.42)">${[1, -1].map((k) => `<ellipse cx="${0.18 * k}" cy="-.03" rx=".2" ry=".055" fill="#bdf3ea" fill-opacity=".5" transform="rotate(${k * -16})"/>`).join('')}<rect x="-.022" y="-.1" width=".044" height=".42" rx=".022" fill="#2f8f86"/></g>`);
+  } else {                                  // boss : la libellule d'or
+    for (let i = 0; i < 12; i++) s += leaf(0.56, i * 30, 0.2, i * 30 + 38, i % 2 ? '#1f5a40' : '#4a8c48');
+    for (let i = 0; i < 6; i++) { const [x, y] = at(0.5, i * 60 + 30); s += dot(x, y, 0.035, '#ffe27a', 0.25) + dot(x, y, 0.012, '#fff8c8'); }
+    s += pad(0.44, 180, 0.2, 0, '#2f6b45') + drop(0.5, 100, 0.04) + drop(0.48, 250, 0.03) + dragonfly(1.2, true);
+  }
   return s;
 }
 

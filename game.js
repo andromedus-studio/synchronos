@@ -18,6 +18,7 @@ const state = {
   level: LEVELS[0],
   nPlayers: 2, cover: false, get rappel() { return this.players.length || this.nPlayers; }, bonus: 0, attempts: 0, offset: 30, needle: 0,
   players: [], placements: [], starter: 0, cur: 0, me: 0, cards: {},
+  rot: 0, turnDeg: 0,
   selected: null, pending: null, pendingFace: false, glow: new Set(), peekHand: null, faceUsed: 0, lotB: false, handShown: true,
   revealed: new Set(), sums: Array(QUARTERS).fill(null), qstat: Array(QUARTERS).fill(null),
   active: null, needleAngle: 0, result: null, badQuarters: null, demo: false,
@@ -132,7 +133,7 @@ const Sfx = (() => {
     prepare() { try { if (AC) { ctx = ctx || new AC(); if (ctx.state === 'suspended') ctx.resume(); load(); } } catch (_) {} },
     async start() {
       wanted = true; this.stop(true); wanted = true;
-      if (muted || Bgm.muted() || !AC) return;
+      if (muted || !AC || !Bgm.isOn('all')) return;
       try { await load(); if (!bufs || !wanted) return; await ctx.resume(); } catch (_) { return; }
       if (!wanted) return;
       kill();
@@ -153,6 +154,13 @@ const Sfx = (() => {
 ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => Sfx.prepare(), { once: true, passive: true }));
 
 
+/* interrupteur général : musiques, ambiance et sons de la résolution */
+function setAllSound(v) {
+  Bgm.set('all', v);
+  if (!v) Sfx.stop(); else if (state.phase === 'resolution') Sfx.start();
+  document.querySelectorAll('.sndBtn').forEach((b) => (b.textContent = v ? '🔊' : '🔇'));
+}
+
 /* gros engrenage d'or réaliste = bouton « maintenir pour voir mes cartes » ; petits engrenages = indices (carte face visible) */
 function holdGearSvg() {
   const c = 32, ro = 30;
@@ -165,14 +173,14 @@ function holdGearSvg() {
 const miniGearSvg = (st, bonus) => `<svg class="mg ${st}${bonus ? ' bonus' : ''}" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${gear(12, 12, 11, 9, { dur: 20, op: 1, black: st === 'off' })}</svg>`;
 
 /* popup d'explication d'un défi */
-function showRulePopup(qi, r) {
+function showRulePopup(qi, rules) {
   const old = document.getElementById('rulePop'); if (old) old.remove();
   const pos = ((qi - state.needle + QUARTERS) % QUARTERS) + 1;
-  const legend = r.type === 'count' || r.type === 'pair'
+  const legend = rules.some((r) => r.type === 'count' || r.type === 'pair' || r.color)
     ? `<li><b>${COLOR_GLYPH.solar}</b> Solaire : carte à fond clair</li><li><b>${COLOR_GLYPH.lunar}</b> Lunaire : carte à fond sombre</li>` : '';
   const d = document.createElement('div'); d.id = 'rulePop';
   d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>Défi du quartier n°${pos}</h3>
-    <div class="popChip">${ruleLabel(r)}</div><p>${describeRule(r)}.</p>
+    <div class="popChip">${rules.map(ruleLabel).join(' · ')}</div>${rules.map((r) => `<p>${describeRule(r)}.</p>`).join('')}
     <ul>${legend}<li>${state.level.noLimit ? '<b>∞</b> : pas de plafond à 24 sur cette horloge' : '<b>24</b> maximum par quartier'}</li></ul>
     <p class="dim">Rappel : les valeurs doivent croître (≥) dans le sens horaire, à partir de l’aiguille.</p><button class="btn" type="button">Compris</button></div>`;
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
@@ -238,6 +246,7 @@ function buildStage() {
     stage.append(slot, badge, sum);
     q.push({ slot, badge, sum, hit });
   }
+  state.turnDeg = state.rot * 60;
   const layer = el('div'); layer.style.cssText = 'position:absolute;inset:0;pointer-events:none';
   stage.append(layer);
   q.forEach((x) => stage.append(x.hit));
@@ -254,11 +263,8 @@ function buildStage() {
   hold.addEventListener('keyup', () => setPeek(false));
   const chat = el('button', 'chatBtn', '💬<i class="chatDot" hidden></i>'); chat.type = 'button'; chat.hidden = true; chat.setAttribute('aria-label', 'Discussion avec les joueurs');
   chat.addEventListener('click', () => Chat.toggle());
-  const snd = el('button', 'sndBtn', Bgm.muted() ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Couper ou remettre tout le son';
-  snd.addEventListener('click', () => {
-    Bgm.setMuted(!Bgm.muted()); snd.textContent = Bgm.muted() ? '🔇' : '🔊';
-    if (Bgm.muted()) Sfx.stop();
-  });
+  const snd = el('button', 'sndBtn', Bgm.isOn('all') ? '🔊' : '🔇'); snd.type = 'button'; snd.title = 'Couper tout le son';
+  snd.addEventListener('click', () => setAllSound(!Bgm.isOn('all')));
   const sp = el('span'); sp.style.flex = '1';
   dock.append(hold, side, sp, chat, snd);
   wrap.append(dock);
@@ -331,6 +337,7 @@ function renderStage() {
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
   svg.innerHTML = s;
+  svg.style.transform = `rotate(${state.turnDeg}deg)`;              // le plateau tourne, l'aiguille reste au nord
   parts.dock.style.width = g.S + 'px'; parts.chat.hidden = !(isOnline() && (state.phase === 'discussion' || state.phase === 'result'));
   if (parts.chat.hidden) Chat.close(); else Chat.refreshDot();
   {
@@ -400,15 +407,6 @@ function renderStage() {
     Q.hit.style.pointerEvents = canAct && open(qi) ? 'auto' : 'none';
     Q.slot.classList.toggle('locked', !open(qi));
 
-    const r = (lvl.quarters[(qi - state.needle + QUARTERS) % QUARTERS].rules || [])[0];
-    Q.badge.hidden = !r;
-    if (r) {
-      Q.badge.innerHTML = ruleLabel(r);
-      Q.badge.className = 'badge ' + (r.color || ''); Q.badge.title = 'Toucher pour voir l’explication'; Q.badge.onclick = () => showRulePopup(qi, r);
-      const rb = g.R + g.gap / 2;                            // défi posé dans le cône du quartier, derrière les cartes
-      Q.badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
-      Q.badge.style.left = g.c + u.x * rb + 'px'; Q.badge.style.top = g.c + u.y * rb + 'px';
-    }
 
     const sh = Math.max(24, Math.min(32, g.S * 0.07)), sp = g.R * 0.8;
     Q.sum.style.cssText = `left:${g.c + u.x * sp}px;top:${g.c + u.y * sp}px;height:${sh}px;min-width:${sh}px;font-size:${sh * 0.56}px`;
@@ -436,6 +434,20 @@ function renderStage() {
     });
   }
   for (const [k, e] of cardEls) if (!alive.has(k)) { e.remove(); cardEls.delete(k); }
+
+  // défis : dans le cône du quartier, derrière les cartes ; la rotation suit un arc de cercle
+  const rb = g.R + g.gap / 2;
+  for (let p = 0; p < QUARTERS; p++) {
+    const badge = q[p].badge, pos = (p + state.rot) % QUARTERS, rules = lvl.quarters[pos].rules || [];
+    badge.hidden = !rules.length;
+    if (!rules.length) continue;
+    const qi = (state.needle + pos) % QUARTERS, a = ang(state.needle + p) + state.turnDeg;
+    badge.innerHTML = rules.map(ruleLabel).join(' · ');
+    badge.className = 'badge ' + (rules[0].color || ''); badge.title = 'Toucher pour voir l’explication'; badge.onclick = () => showRulePopup(qi, rules);
+    badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
+    badge.style.left = g.c + 'px'; badge.style.top = g.c + 'px';
+    badge.style.transform = `translate(-50%,-50%) rotate(${a}deg) translateY(${-rb}px) rotate(${-a}deg)`;
+  }
   stage.classList.toggle('canPlace', canAct && !state.pending);
 }
 
@@ -458,6 +470,18 @@ function rulesBlock() {
     <li>Valeurs croissantes (≥) dans le sens horaire, à partir de l’aiguille.</li>
     ${lvl.noLimit ? '' : '<li>Chaque quartier ≤ 24.</li>'}${lvl.noFaceUp ? '<li>Aucune carte face visible.</li>' : ''}
     ${items.join('')}</ul></div>`;
+}
+
+/* boutons pour tourner le plateau (chapitres où les joueurs placent les défis) */
+const turnHtml = () => !state.level.turnable ? '' : `<div class="turnBox"><button type="button" class="btn alt" data-a="turn" data-v="-1" aria-label="Tourner le plateau vers la gauche">⟲</button>
+  <span><b>Tournez le plateau</b><small>pour placer les défis face à l’aiguille</small></span>
+  <button type="button" class="btn alt" data-a="turn" data-v="1" aria-label="Tourner le plateau vers la droite">⟳</button></div>`;
+
+function setRot(rot) {
+  const next = ((rot % QUARTERS) + QUARTERS) % QUARTERS;
+  const delta = ((next * 60 - state.turnDeg) % 360 + 540) % 360 - 180;   // chemin le plus court
+  state.turnDeg += delta; state.rot = next;
+  state.level = turned(levelById(state.level.id), next);
 }
 
 const tokensHtml = () => `<span class="tokens" title="Cartes face visible autorisées">${Array.from({ length: state.rappel + state.bonus }, (_, i) => `<i class="tok ${i < state.rappel + state.bonus - state.faceUsed ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -514,7 +538,7 @@ function renderPanel() {
   if (P === 'discussion') {
     const myIdx = online ? state.me : state.peekHand;
     const faces = (i) => `<div class="myhand ro">${(state.players[i] ? state.players[i].hand : []).map((c) => `<span class="hc"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></span>`).join('')}</div>`;
-    h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>${blindLine()}
+    h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>${turnHtml()}${blindLine()}
       <p>${online ? 'Regarde tes cartes (toi seul·e les vois) et discutez avec 💬 pour décider qui commence.' : 'Chacun regarde sa main à tour de rôle, puis décidez qui commence.'}</p>`;
     if (online) h += `<div><h3>Tes cartes</h3>${faces(state.me)}</div>`;
     else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
@@ -570,6 +594,7 @@ function renderPanel() {
     h += `<button class="btn alt" data-a="menu">${online ? 'Quitter' : 'Menu'}</button></div>`;
   }
   panel.innerHTML = h;
+  if (panel.dataset.ph !== P) { panel.dataset.ph = P; panel.scrollTop = 0; }     // nouvelle phase : panneau remis en haut
 }
 
 let turnShown = null;
@@ -582,7 +607,7 @@ function announceTurn() {
 }
 
 function renderAll() {
-  if (state.phase !== 'resolution') Sfx.stop(); renderPanel(); renderStage(); announceTurn(); }
+  if (state.phase !== 'resolution') { Sfx.stop(); camera(null); } renderPanel(); renderStage(); announceTurn(); }
 
 /* =============================  DÉROULEMENT  ============================= */
 function resetBoard() {
@@ -622,6 +647,17 @@ async function confirmPlay() {
   state.cur = next; state.handShown = !state.cover; renderAll();
 }
 
+/* Caméra de la révélation : zoom sur le quartier visé par l'aiguille, puis retour à la vue d'ensemble. */
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+function camera(qi) {
+  if (qi == null || calm.matches) { stage.style.transform = ''; return; }
+  const g = geom(), u = unit(qi), k = g.mob ? 1.9 : 1.75;
+  const n = state.placements.filter((p) => p.quarter === qi).length;
+  const r = g.r0 - g.ch * 0.3 + Math.max(0, n - 1) * g.ch * 0.14;      // entre la somme et les cartes
+  const midY = g.S / 2 + Math.max(0, ($('#stageWrap').clientHeight - 74 - g.S) / 2);   // milieu de la zone libre
+  stage.style.transform = `translate(${g.S / 2 - k * (g.c + u.x * r)}px, ${midY - k * (g.c + u.y * r)}px) scale(${k})`;
+}
+
 async function runResolution(demo) {
   const token = ++state.runId, alive = () => token === state.runId;
   state.phase = 'resolution'; state.demo = demo;
@@ -633,15 +669,15 @@ async function runResolution(demo) {
   let prev = -Infinity;
   for (let k = 0; k < QUARTERS; k++) {
     const qi = ev.order[k];
-    state.active = qi; state.needleAngle = ang(state.needle) + k * 60; renderStage(); line(`Quartier n°${k + 1}…`); await sleep(750); if (!alive()) return;
+    state.active = qi; state.needleAngle = ang(state.needle) + k * 60; renderStage(); camera(qi); line(`Quartier n°${k + 1}…`); await sleep(950); if (!alive()) return;
     let run = 0;
     for (const p of ev.quarters[qi].cards) {
       state.revealed.add(p.card.id); run += p.card.value; state.sums[qi] = run; renderStage();
-      line(`Quartier n°${k + 1} : ${run}`); await sleep(650); if (!alive()) return;
+      line(`Quartier n°${k + 1} : ${run}`); await sleep(800); if (!alive()) return;
     }
     state.qstat[qi] = run >= prev ? 'ok' : 'bad'; prev = run; renderStage(); await sleep(250); if (!alive()) return;
   }
-  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); await sleep(900); if (!alive()) return;
+  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(1200); if (!alive()) return;
   Sfx.stop();
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
@@ -665,7 +701,10 @@ function syncGame(lob) {
   const order = arr(g.order);
   N.broken = order.some((u) => !pm[u]);
   state.mode = 'online';
+  const sameClock = state.level.id === g.levelId;
   state.level = levelById(g.levelId); state.needle = state.level.needle; state.offset = 30; state.cover = false;
+  if (!sameClock) { state.rot = 0; state.turnDeg = 0; }
+  setRot(g.rot || 0);
   N.levelIdx = Math.max(0, meta.levelsArr.indexOf(g.levelId));
   const key = g.levelId + '#' + g.attempt;
   if (state.key !== key) { state.key = key; state.animStarted = false; resetBoard(); }
@@ -697,6 +736,10 @@ panel.addEventListener('click', (e) => {
   if (a === 'set') { state[b.dataset.k] = +v; renderPanel(); }
   else if (a === 'needle') { state.needle = +v; state.needleAngle = needleRest(); renderAll(); }
   else if (a === 'start') toDiscussion();
+  else if (a === 'turn') {
+    if (state.phase !== 'discussion') return;
+    if (isOnline()) Online.turnBoard(+v); else { setRot(state.rot + +v); renderAll(); }
+  }
   else if (a === 'demo') runDemo();
   else if (a === 'starter') { state.starter = +v; renderPanel(); }
   else if (a === 'toPose') toPose();
@@ -756,6 +799,7 @@ panel.addEventListener('contextmenu', (e) => { if (e.target.closest('.hc')) e.pr
 function startLocal(levelId) {
   state.mode = 'local'; state.net = null; state.phase = 'setup'; state.placements = []; state.players = [];
   state.level = levelById(levelId); state.needle = state.level.needle; state.offset = 30; state.key = null;
+  state.rot = 0; state.turnDeg = 0;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
 function goMenu() { Sand.stop(); turnShown = null; Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
