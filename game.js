@@ -68,7 +68,7 @@ const GEAR_DEFS = `<defs>
   <radialGradient id="gearSpec" cx="30%" cy="24%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <radialGradient id="gearHub" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#f6e3a6"/><stop offset=".5" stop-color="#a47c33"/><stop offset="1" stop-color="#3b2a0d"/></radialGradient></defs>`;
 
-/* orbites, aiguilles lentes, constellations, lune, étoiles filantes et sabliers */
+/* orbites, constellations et étoiles filantes */
 function skyAndTime() {
   const G = '#f3dc9a', turn = (cx, cy, dur, body, back) => `<g class="gear" style="transform-origin:${cx}px ${cy}px;animation-duration:${dur}s${back ? ';animation-direction:reverse' : ''}">${body}</g>`;
   let s = '';
@@ -76,28 +76,14 @@ function skyAndTime() {
     s += `<circle cx="800" cy="520" r="${r}" fill="none" stroke="${G}" stroke-opacity=".12" stroke-dasharray="2 9"/>`;
     s += turn(800, 520, dur, `<circle cx="${800 + r}" cy="520" r="${size * 2.2}" fill="${color}" opacity=".12"/><circle cx="${800 + r}" cy="520" r="${size}" fill="${color}" opacity=".75"/>`, back);
   });
-  // le temps : deux grandes aiguilles
-  s += turn(800, 520, 90, `<path d="M794 540 L800 140 L806 540 Z" fill="${G}" opacity=".13"/>`);
-  s += turn(800, 520, 1080, `<path d="M791 535 L800 270 L809 535 Z" fill="${G}" opacity=".17"/>`);
   // constellations
   [[[590, 150], [640, 110], [695, 175], [760, 140], [790, 205]], [[890, 760], [950, 720], [1000, 790], [940, 850], [890, 760]]].forEach((pts, i) => {
     s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#bfd8ff" stroke-opacity=".22"/>`;
     pts.forEach(([x, y], k) => (s += `<circle class="spark" cx="${x}" cy="${y}" r="3" fill="#eaf2ff" style="animation-delay:${k * 0.7 + i}s;animation-duration:4s"/>`));
   });
-  // croissant de lune
-  s += `<g class="floaty"><path d="M985 75 A52 52 0 1 1 985 175 A68 68 0 0 0 985 75Z" fill="#f6e6b4" opacity=".55"/></g>`;
   // étoiles filantes
   [[980, 40, 1], [760, 300, 6], [1040, 560, 11]].forEach(([x, y, d]) => {
     s += `<g class="shoot" style="animation-delay:${d}s"><line x1="${x}" y1="${y}" x2="${x + 70}" y2="${y - 40}" stroke="url(#trail)" stroke-width="3" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="3" fill="#fff"/></g>`;
-  });
-  // sabliers qui coulent puis se retournent
-  [[590, 830, 0.9, 0], [1030, 420, 0.55, 5]].forEach(([x, y, k, d]) => {
-    s += `<g transform="translate(${x} ${y}) scale(${k})" opacity=".34"><g class="flip" style="animation-delay:${d}s">
-      <path d="M-30 -52H30M-30 52H30" stroke="${G}" stroke-width="7" stroke-linecap="round"/>
-      <path d="M-24 -48C-24 -14 -4 -12 -4 0S-24 14 -24 48H24C24 14 4 12 4 0S24 -14 24 -48Z" fill="none" stroke="${G}" stroke-width="2.5"/>
-      <path class="sandTop" d="M-17 -34H17C12 -18 3 -10 0 -4C-3 -10 -12 -18 -17 -34Z" fill="${G}" style="animation-delay:${d}s"/>
-      <path class="sandLow" d="M-21 46C-14 30 -6 24 0 22C6 24 14 30 21 46Z" fill="${G}" style="animation-delay:${d}s"/>
-      <line class="stream" x1="0" y1="-4" x2="0" y2="42" stroke="${G}" stroke-width="2" stroke-dasharray="3 5"/></g></g>`;
   });
   return `<defs><linearGradient id="trail" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>` + s;
 }
