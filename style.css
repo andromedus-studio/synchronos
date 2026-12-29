@@ -347,3 +347,8 @@ body[data-view=screens] .top #who{margin-left:auto}
 .toggle input:checked+i{background:#b8923a}
 .toggle input:checked+i::after{transform:translateX(22px)}
 .toggle input:focus-visible+i{outline:2px solid var(--gold2);outline-offset:2px}
+
+/* ---------- choix de l'horloge de départ ---------- */
+.pickTitle{margin:0;font:700 17px Georgia,serif;color:var(--gold2)}
+.clockTile.sel{border-color:#fff;outline:3px solid var(--gold2);outline-offset:1px}
+.openBar{position:sticky;bottom:0;z-index:5;display:flex;flex-direction:column;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#04060f 35%)}

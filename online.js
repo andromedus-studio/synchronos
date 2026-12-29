@@ -6,7 +6,7 @@ const Online = (() => {
   const KEY = 'synchronos:pseudo';
   let pseudo = ''; try { pseudo = localStorage.getItem(KEY) || ''; } catch { /* stockage indisponible */ }
   let code = null, unsubLob = null, unsubList = null, flash = '';
-  const form = { name: '', max: 4, levels: LEVELS.map((l) => l.id) };
+  const form = { name: '', max: 4, start: null };
 
   const setView = (v) => { document.body.dataset.view = v; $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
@@ -71,17 +71,23 @@ const Online = (() => {
   $('#btnSettings').addEventListener('click', openSettings);
 
   /* ---------- Chapitres ---------- */
-  function chaptersHtml() {
-    return CHAPTERS.map((ch) => {
+  /* « Tu en es là » : la première horloge jouable pas encore réussie (sinon la première). */
+  const frontier = () => (LEVELS.find((l) => Progress.isUnlocked(l.id) && !Progress.isDone(l.id)) || LEVELS[0]).id;
+
+  /* pick = false : entraînement local (tout est ouvert) ; pick = true : choix de l'horloge de départ d'un salon */
+  function chaptersHtml(pick = false) {
+    const here = frontier();
+    return CHAPTERS.filter((ch) => !pick || ch.clocks.some((id) => LEVELS.some((l) => l.id === id))).map((ch) => {
       const n = ch.clocks.filter((id) => Progress.isDone(id)).length;
       return `<section class="chapter ${n === 4 ? 'full' : ''}">
         <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
-          const ready = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id);
-          const lv = LEVELS.find((l) => l.id === id), p = `t${id}-`;
+          const lv = LEVELS.find((l) => l.id === id), ok = Progress.isDone(id);
+          const ready = !!lv && (!pick || Progress.isUnlocked(id)), sel = pick && form.start === id, p = `${pick ? 's' : 't'}${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
-          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
-            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !ready ? 'À venir' : lv.boss ? 'Boss' : 'Jouer'}</small></button>`;
+          const text = !lv ? 'À venir' : !ready ? '🔒' : ok ? '✓ Réussie' : pick && id === here ? 'Tu en es là' : lv.boss ? 'Boss' : 'Jouer';
+          return `<button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}">
+            ${art}<span class="num">${i + 1}</span><small>${text}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -97,6 +103,7 @@ const Online = (() => {
     const set = (sel, html) => { const e = $(sel); if (e) e.innerHTML = html; };
     set('#account', accountHtml()); set('#btnChapters', countLabel());
     set('#chapterList', chaptersHtml()); set('#progCount', `${Progress.count()} / ${Progress.total} horloges réussies`);
+    if ($('.screen.create')) showCreate();
   });
 
   /* ---------- Titre ---------- */
@@ -129,19 +136,10 @@ const Online = (() => {
     });
   }
 
-  /* En salon, les horloges s'enchaînent : une horloge verrouillée reste cochable si la précédente est au programme. */
-  function lobbyLevels() {
-    const ok = [], open = new Set();
-    LEVELS.forEach((l, i) => {
-      if (!Progress.isUnlocked(l.id) && !(i && ok.includes(LEVELS[i - 1].id))) return;
-      open.add(l.id); if (form.levels.includes(l.id)) ok.push(l.id);
-    });
-    return { ok, open };
-  }
-
   /* ---------- Création ---------- */
   function showCreate() {
     if (!form.name) form.name = `Salon de ${pseudo}`;
+    if (!form.start || !Progress.isUnlocked(form.start)) form.start = frontier();
     show(`
       <button class="back" data-n="title">← Retour</button>
       <h2>Créer un salon</h2>
@@ -149,16 +147,15 @@ const Online = (() => {
         <label class="lab" for="rname">Nom du salon</label>
         <input id="rname" maxlength="30" value="${esc(form.name)}">
         <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
-        <div><h3>Pendules à faire</h3>
-          ${(() => { const { ok, open } = lobbyLevels(); return LEVELS.map((l) => `<label class="chk"><input type="checkbox" data-n="lvl" value="${l.id}" ${ok.includes(l.id) ? 'checked' : ''} ${open.has(l.id) ? '' : 'disabled'}> ${esc(l.title)}${Progress.isDone(l.id) ? ' <b class="tick">✓</b>' : open.has(l.id) ? '' : ' 🔒'}</label>`).join(''); })()}
-          <p class="dim" style="font-size:12px;margin:4px 0 0">D’autres horloges arriveront avec les prochains niveaux.</p></div>
-        <button class="btn" data-n="open">Ouvrir le salon</button>
-      </div>`, 'create');
+      </div>
+      <h3 class="pickTitle">Choisis l’horloge de départ</h3>
+      <div class="list">${chaptersHtml(true)}</div>
+      <div class="openBar"><button class="btn" data-n="open">Ouvrir le salon · ${esc(levelById(form.start).title)}</button></div>`, 'create');
   }
 
   async function openLobby() {
-    const levels = lobbyLevels().ok;
-    if (!levels.length) { flash = 'Choisis au moins une pendule.'; return showCreate(); }
+    // départ choisi, puis les horloges suivantes dans l'ordre
+    const all = LEVELS.map((l) => l.id), levels = all.slice(Math.max(0, all.indexOf(form.start)));
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
     await db.set(`${BASE}/${c}`, {
@@ -182,7 +179,7 @@ const Online = (() => {
         return `<div class="lobby">
           <div class="lh"><b>${esc(l.meta.name)}</b><span class="dim">code ${esc(c)}</span></div>
           <div class="dim">Hôte : ${esc(l.meta.hostName)} · Joueurs ${pl.length}/${l.meta.maxPlayers} : ${pl.map((p) => esc(p.name)).join(', ')}</div>
-          ${levelChips(l.meta.levels)}
+          <div class="dim">Départ :</div>${levelChips(arr(l.meta.levels).slice(0, 1))}
           <button class="btn" data-n="join" data-c="${esc(c)}" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'Rejoindre'}</button></div>`;
       }).join('') : `<p class="dim">Aucun salon ouvert pour l’instant. Demande à un ami d’en créer un, ou crée le tien.</p>`;
     });
@@ -227,7 +224,7 @@ const Online = (() => {
       <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
-        <div><h3>Pendules à faire</h3>${levelChips(m.levels)}</div>
+        <div><h3>Horloge de départ</h3>${levelChips(arr(m.levels).slice(0, 1))}<p class="dim" style="font-size:12px;margin:2px 0 0">Puis les suivantes, à chaque réussite.</p></div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
             ${host && p.uid !== uid ? `<button class="ghost" data-n="kick" data-u="${esc(p.uid)}">Retirer</button>` : ''}</li>`).join('')}</ul></div>
@@ -314,6 +311,7 @@ const Online = (() => {
     else if (n === 'play') startLocal(b.dataset.id);
     else if (n === 'title') showTitle();
     else if (n === 'form') { form[b.dataset.k] = +b.dataset.v; showCreate(); }
+    else if (n === 'pick') { form.start = b.dataset.id; const y = scrollY; showCreate(); scrollTo(0, y); }
     else if (n === 'open') openLobby();
     else if (n === 'join') join(b.dataset.c);
     else if (n === 'start') startGame();
@@ -327,13 +325,6 @@ const Online = (() => {
     }
     if (e.target.id === 'rname') form.name = e.target.value;
   });
-  screens.addEventListener('change', (e) => {
-    if (e.target.dataset.n === 'lvl') {
-      form.levels = [...screens.querySelectorAll('[data-n=lvl]:checked')].map((x) => x.value);
-      showCreate();
-    }
-  });
-
   function sendChat(text) {
     if (!code) return;
     const key = Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 5);
