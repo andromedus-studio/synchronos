@@ -4,8 +4,8 @@
    ambiance.mp3 reste facultatif : tant qu'il manque, rien n'est joué. */
 const Bgm = (() => {
   const FILES = {
-    theme: 'theme_synchronos_1.mp3',
-    p1: 'synchronos_P1.mp3', p2: 'synchronos_P2.mp3', p3: 'synchronos_P3.mp3', p4: 'synchronos_P4.mp3',
+    theme: 'theme synchronos 1.mp3',
+    p1: 'synchronos P1.mp3', p2: 'synchronos P2.mp3', p3: 'synchronos P3.mp3', p4: 'synchronos P4.mp3',
     ambient: 'ambiance.mp3',
   };
   const AMBIENT_VOLUME = 0.3, FADE_MS = 2000, TICK = 50;
@@ -21,7 +21,7 @@ const Bgm = (() => {
       const p = { el: new Audio(), level: 0, missing: false };
       p.el.preload = 'none'; p.el.loop = true; p.el.volume = 0;
       p.el.addEventListener('error', () => { p.missing = true; });
-      p.el.src = FILES[name];
+      p.el.src = encodeURI(FILES[name]);
       players[name] = p;
     }
     return players[name];
