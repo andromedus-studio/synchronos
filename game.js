@@ -297,6 +297,15 @@ function cardCenter(g, qi, idx, n) {
   return { x: g.c + u.x * r, y: g.c + u.y * r };
 }
 
+/* Pendant la révélation : les cartes du quartier sont côte à côte, toutes entièrement visibles. */
+function fanCenter(g, qi, idx, n) {
+  const u = unit(qi), k = idx - (n - 1) / 2;
+  const sx = u.y > 0.01 ? -1 : 1;                                   // toujours rangées de gauche à droite
+  const px = -u.y * sx, py = u.x * sx;                              // direction perpendiculaire au rayon
+  const step = g.cw * Math.abs(px) + g.ch * Math.abs(py) + 3;
+  return { x: g.c + u.x * g.r0 + px * k * step, y: g.c + u.y * g.r0 + py * k * step };
+}
+
 function wedge(R, a, r1, r2) {
   const p = (r, d) => [R + r * Math.sin(rad(d)), R - r * Math.cos(rad(d))];
   const [x1, y1] = p(r2, a - 30), [x2, y2] = p(r2, a + 30), [x3, y3] = p(r1, a + 30), [x4, y4] = p(r1, a - 30);
@@ -428,7 +437,7 @@ function renderStage() {
       e.classList.toggle('mine', isMine);
       e.classList.toggle('up', !!(it.faceUp || state.revealed.has(it.card.id) || isMine));
       e.classList.toggle('bad', state.phase === 'result' && !!state.badQuarters?.has(qi));
-      const c = cardCenter(g, qi, idx, n);
+      const c = state.phase === 'resolution' && state.active === qi ? fanCenter(g, qi, idx, n) : cardCenter(g, qi, idx, n);
       placeBox(e, c.x, c.y, g.cw, g.ch);
       e.style.zIndex = it.ghost ? 99 : idx + 1;
     });
@@ -444,7 +453,7 @@ function renderStage() {
     const qi = (state.needle + pos) % QUARTERS, a = ang(state.needle + p) + state.turnDeg;
     badge.innerHTML = rules.map(ruleLabel).join(' · ');
     badge.className = 'badge ' + (rules[0].color || ''); badge.title = 'Toucher pour voir l’explication'; badge.onclick = () => showRulePopup(qi, rules);
-    badge.style.fontSize = Math.max(11, Math.min(16, g.S * 0.036)) + 'px';
+    badge.style.fontSize = Math.max(14, Math.min(18, g.S * 0.042)) + 'px';
     badge.style.left = g.c + 'px'; badge.style.top = g.c + 'px';
     badge.style.transform = `translate(-50%,-50%) rotate(${a}deg) translateY(${-rb}px) rotate(${-a}deg)`;
   }
@@ -459,17 +468,13 @@ const stepsHtml = (cur) => {
 };
 
 function rulesBlock() {
-  const lvl = state.level, items = [];
-  lvl.quarters.forEach((qd, i) => (qd.rules || []).forEach((r) => {
-    const n = i + 1;
-    items.push(`<li><b>Quartier n°${n}${n === 1 ? ' (après l’aiguille)' : n === QUARTERS ? ' (final)' : ''}</b> : ${describeRule(r).toLowerCase()}.</li>`);
-  }));
-  if (lvl.noLimit) items.push(`<li><b>∞</b> Pas de limite à 24 sur cette horloge.</li>`);
-  return `<div><h3>Règles de l’horloge</h3><ul class="rules">
-    <li>Au moins 1 carte devant chaque quartier.</li>
-    <li>Valeurs croissantes (≥) dans le sens horaire, à partir de l’aiguille.</li>
-    ${lvl.noLimit ? '' : '<li>Chaque quartier ≤ 24.</li>'}${lvl.noFaceUp ? '<li>Aucune carte face visible.</li>' : ''}
-    ${items.join('')}</ul></div>`;
+  const lvl = state.level;
+  const rows = lvl.quarters.map((qd, i) => (!qd.rules.length ? '' : `<li><span class="qn">${i + 1}</span>
+    <span class="qt">${qd.rules.map((r) => `<span><b>${ruleLabel(r)}</b>${describeRule(r)}</span>`).join('')}</span></li>`)).join('');
+  return `<div class="clockRules"><h3>Règles de l’horloge</h3>
+    ${rows ? `<ul class="qrules">${rows}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
+    <ul class="common"><li>Au moins 1 carte par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
+    <li>${lvl.noLimit ? 'Pas de limite à 24' : '24 maximum par quartier'}</li>${lvl.noFaceUp ? '<li class="alert">Aucune carte face visible</li>' : ''}</ul></div>`;
 }
 
 /* boutons pour tourner le plateau (chapitres où les joueurs placent les défis) */
@@ -538,12 +543,11 @@ function renderPanel() {
   if (P === 'discussion') {
     const myIdx = online ? state.me : state.peekHand;
     const faces = (i) => `<div class="myhand ro">${(state.players[i] ? state.players[i].hand : []).map((c) => `<span class="hc"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></span>`).join('')}</div>`;
-    h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>${turnHtml()}${blindLine()}
+    h = `${stepsHtml('discussion')}<h2>Discussion</h2><div class="hideM">${roomLine()}</div>${turnHtml()}${rulesBlock()}${blindLine()}
       <p>${online ? 'Regarde tes cartes (toi seul·e les vois) et discutez avec 💬 pour décider qui commence.' : 'Chacun regarde sa main à tour de rôle, puis décidez qui commence.'}</p>`;
     if (online) h += `<div><h3>Tes cartes</h3>${faces(state.me)}</div>`;
     else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
     h += `<div><h3>Cartes de chacun (dos)</h3>${handsOverview()}</div>
-      <div class="hideM">${rulesBlock()}</div>
       ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
     else h += `<div class="field"><span>Qui joue la 1<sup>re</sup> carte ?</span><span class="seg">${state.players.map((_, i) => `<button data-a="starter" data-v="${i}" class="${state.starter === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>
@@ -651,9 +655,11 @@ async function confirmPlay() {
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 function camera(qi) {
   if (qi == null || calm.matches) { stage.style.transform = ''; return; }
-  const g = geom(), u = unit(qi), k = g.mob ? 1.9 : 1.75;
-  const n = state.placements.filter((p) => p.quarter === qi).length;
-  const r = g.r0 - g.ch * 0.3 + Math.max(0, n - 1) * g.ch * 0.14;      // entre la somme et les cartes
+  const g = geom(), u = unit(qi), n = state.placements.filter((p) => p.quarter === qi).length;
+  // zoom modéré, réduit encore si la rangée de cartes est longue
+  const span = n * (g.cw * Math.abs(u.y) + g.ch * Math.abs(u.x) + 3) + g.cw;
+  const k = Math.max(1.15, Math.min(g.mob ? 1.55 : 1.45, g.S / span));
+  const r = g.r0 - g.ch * 0.3;                                      // entre la somme et les cartes
   const midY = g.S / 2 + Math.max(0, ($('#stageWrap').clientHeight - 74 - g.S) / 2);   // milieu de la zone libre
   stage.style.transform = `translate(${g.S / 2 - k * (g.c + u.x * r)}px, ${midY - k * (g.c + u.y * r)}px) scale(${k})`;
 }
@@ -677,7 +683,7 @@ async function runResolution(demo) {
     }
     state.qstat[qi] = run >= prev ? 'ok' : 'bad'; prev = run; renderStage(); await sleep(250); if (!alive()) return;
   }
-  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(1200); if (!alive()) return;
+  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(2800);                // toutes les cartes retournées, bien en vue if (!alive()) return;
   Sfx.stop();
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
