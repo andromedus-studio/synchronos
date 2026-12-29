@@ -307,3 +307,13 @@ body[data-view=screens] #btnReset{display:none}
 #btnInstall{margin-left:auto}
 #btnInstall[hidden],body[data-view=game] #btnInstall{display:none}
 .stage .needle{filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 5px rgba(0,0,0,.8))}
+
+/* ---------- dos des cartes des autres joueurs (téléphone) ---------- */
+.others{flex-wrap:wrap;justify-content:center;gap:5px 8px}
+.other{display:flex;align-items:center;gap:3px;padding:3px 7px;border:1px solid var(--line);border-radius:9px;font-size:12px;color:var(--dim)}
+.other.cur{border-color:var(--gold);color:var(--gold2)}
+.other span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:2px}
+.other img{width:18px;height:33px;border-radius:3px;border:1.5px solid #fff0c4;display:block}
+.other img.lunar{border-color:#7f97e0}
+.other img.rsv{opacity:.45}
+.other em{font-size:11px}

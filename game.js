@@ -445,6 +445,16 @@ function handsOverview() {
   }).join('')}</div>`;
 }
 
+/* téléphone, pendant la pose : dos des cartes des autres (nombre et couleur) ; la réserve est estompée */
+function othersStrip(myIdx) {
+  return `<div class="others onlyM">${state.players.map((p, i) => {
+    if (i === myIdx) return '';
+    const back = (c, rsv) => `<img class="${c.color}${rsv ? ' rsv' : ''}" src="${backSrc(c.color)}" alt="${COLOR_NAME[c.color]}${rsv ? ' en réserve' : ''}">`;
+    const imgs = p.hand.map((c) => back(c)).join('') + p.reserve.map((c) => back(c, true)).join('');
+    return `<div class="other ${i === state.cur ? 'cur' : ''}"><span>${isOnline() ? pName(p, i) : 'J' + (i + 1)}</span>${imgs || '<em>plus de carte</em>'}</div>`;
+  }).join('')}</div>`;
+}
+
 const roomLine = () => isOnline() ? `<p class="dim" style="font-size:12px;margin:-6px 0 0">Salon « ${esc(state.net.lob.meta.name)} » · code ${esc(state.net.code)}</p>` : '';
 
 function renderPanel() {
@@ -501,10 +511,10 @@ function renderPanel() {
       h += `<div class="cover"><div class="big">Joueur ${state.cur + 1}</div><p class="dim">Passez l’appareil. Les autres détournent le regard.</p><button class="btn" data-a="show">Afficher ma main</button></div>`;
     } else {
       const can = myTurn(), free = left - [...state.glow].filter((id) => mine.hand.some((c) => c.id === id)).length;
-      h += `<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
+      h += `${othersStrip(idx)}<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
         <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''}" data-id="${c.id}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
         ${forcedQuarter(state.level, state.needle, state.placements.length) !== null ? `<p class="hint forced">Cette carte doit aller sur le quartier n°${((forcedQuarter(state.level, state.needle, state.placements.length) - state.needle + QUARTERS) % QUARTERS) + 1}.</p>` : ''}
-        <p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`;
+        ${Progress.isDone('1-1') ? '' : `<p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`}`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
   }
