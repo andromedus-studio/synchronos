@@ -27,11 +27,11 @@ const Bgm = (() => {
     return players[name];
   }
 
-  /* quel morceau et à quelle force, d'après l'écran affiché */
+  /* Deux pistes : A = thème (menus et salons), B = morceau de la pendule, dès qu'on arrive devant elle.
+     La piste A reprend là où elle s'était arrêtée au retour au menu. */
   function current() {
-    const inGame = typeof state !== 'undefined' && document.body.dataset.view === 'game'
-      && ['discussion', 'pose', 'resolution', 'result'].includes(state.phase) && state.level;
-    if (!inGame) return { name: 'theme', duck: 1 };
+    const atClock = typeof state !== 'undefined' && document.body.dataset.view === 'game' && state.level;
+    if (!atClock) return { name: 'theme', duck: 1 };
     const n = +String(state.level.id).split('-')[1] || 1;
     return { name: 'p' + ((n - 1) % 4 + 1), duck: state.phase === 'resolution' ? 0.5 : 1 };
   }
