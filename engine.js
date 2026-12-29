@@ -45,12 +45,40 @@ const LEVELS = [
   },
   {
     id: '1-4', chapter: 'Éveil', chapterNo: 'I', clock: 4, title: 'Éveil I · Horloge 4 · Boss',
-    theme: 'boss', needle: 0, noLimit: false,   // à partir d'ici : 24 maximum par quartier
+    theme: 'boss', boss: true, needle: 0, noLimit: false,   // à partir d'ici : 24 maximum par quartier
     quarters: [
       { rules: [{ type: 'target', v: 6 }] },
       { rules: [] }, { rules: [] },
       { rules: [{ type: 'pair' }] },
       { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '2-1', chapter: 'Interdit', chapterNo: 'II', clock: 1, title: 'Interdit II · Horloge 1',
+    theme: 'sapins', needle: 0, noLimit: false,
+    quarters: [
+      { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '2-2', chapter: 'Interdit', chapterNo: 'II', clock: 2, title: 'Interdit II · Horloge 2',
+    theme: 'lac', needle: 0, noLimit: false,
+    quarters: [
+      { rules: [] }, { rules: [] }, { rules: [{ type: 'forbid', values: [7, 8, 9] }] }, { rules: [{ type: 'forbid', values: [7, 8, 9] }] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '2-3', chapter: 'Interdit', chapterNo: 'II', clock: 3, title: 'Interdit II · Horloge 3',
+    theme: 'sousbois', needle: 0, noLimit: false,
+    quarters: [
+      { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [4, 5, 6] }] }, { rules: [{ type: 'forbid', values: [7, 8, 9] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [10, 11, 12] }] },
+    ],
+  },
+  {
+    id: '2-4', chapter: 'Interdit', chapterNo: 'II', clock: 4, title: 'Interdit II · Horloge 4 · Boss',
+    theme: 'arbredor', needle: 0, noLimit: false, boss: true, noFaceUp: true,
+    quarters: [
+      { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
     ],
   },
 ];
@@ -66,6 +94,7 @@ function describeRule(r) {
   if (r.type === 'range') return `Somme comprise entre ${r.min} et ${r.max}`;
   if (r.type === 'first') return `La ${r.n === 1 ? '1re' : r.n + 'e'} carte de la partie se pose ici`;
   if (r.type === 'target') return `Somme la plus proche de ${r.v} parmi tous les quartiers`;
+  if (r.type === 'forbid') return `Cartes ${r.values.join(', ')} interdites`;
   if (r.type === 'pair') return 'Exactement 2 cartes : 1 Solaire et 1 Lunaire';
   return '';
 }
@@ -74,12 +103,21 @@ const ruleLabel = (r) => r.type === 'count' ? `${r.n}×${r.color ? ' ' + COLOR_G
   : r.type === 'range' ? `${r.min}·${r.max}`
   : r.type === 'first' ? (r.n === 1 ? '1re' : r.n + 'e')
   : r.type === 'target' ? `◎ ${r.v}`
+  : r.type === 'forbid' ? `✕ ${r.values[0]}-${r.values[r.values.length - 1]}`
   : `${COLOR_GLYPH.solar}+${COLOR_GLYPH.lunar}`;
 
 /* Quartier imposé pour la prochaine carte (placed = nombre déjà posé), ou null si libre. */
 function forcedQuarter(level, needle, placed) {
   const p = level.quarters.findIndex((q) => q.rules.some((r) => r.type === 'first' && r.n === placed + 1));
   return p < 0 ? null : (needle + p) % QUARTERS;
+}
+
+/* La carte (valeur) peut-elle aller sur le quartier qi ? (quartier imposé et cartes interdites) */
+function canPlaceOn(level, needle, placed, value, qi) {
+  const forced = forcedQuarter(level, needle, placed);
+  if (forced !== null && qi !== forced) return false;
+  const rules = level.quarters[(qi - needle + QUARTERS) % QUARTERS].rules;
+  return !rules.some((r) => r.type === 'forbid' && r.values.includes(value));
 }
 
 /* ---------- Cartes ---------- */
@@ -171,6 +209,9 @@ function evaluate(level, placements) {
       } else if (r.type === 'target') {
         const d = Math.abs(q.sum - r.v), closer = quarters.filter((o) => o.index !== i && Math.abs(o.sum - r.v) < d);   // égalité admise
         ok = !closer.length; detail = `Somme : ${q.sum}${closer.length ? ` (${closer.map((o) => `n°${pos(o.index)} = ${o.sum}`).join(', ')} plus proche)` : ''}`;
+      } else if (r.type === 'forbid') {
+        const bad = cs.filter((c) => r.values.includes(c.card.value));
+        ok = !bad.length; detail = `Carte interdite : ${bad.map((c) => c.card.value).join(', ')}`;
       } else if (r.type === 'pair') {
         ok = cs.length === 2 && cs[0].card.color !== cs[1].card.color;
         detail = cs.length !== 2 ? many : 'Deux cartes de la même couleur';

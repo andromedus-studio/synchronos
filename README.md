@@ -50,7 +50,7 @@ l'état des mains est dans la base, donc un joueur très motivé pourrait le lir
 3. Publier les règles ci-dessus (nœud `users` : chacun ne lit et n'écrit que sa progression).
 
 ## Ajouter un niveau
-Les niveaux sont des données dans `engine.js` (`LEVELS`) : thème du cadran, quartier de départ de l'aiguille, plafond 24 ou ∞, règles par quartier (`count`, `range`, `first`, `target`, `pair`) **comptées depuis l'aiguille**.
+Les niveaux sont des données dans `engine.js` (`LEVELS`) : thème du cadran, quartier de départ de l'aiguille, plafond 24 ou ∞, règles par quartier (`count`, `range`, `first`, `target`, `pair`, `forbid` ; `noFaceUp`, `boss`) **comptées depuis l'aiguille**.
 
 ## Fichiers
 `index.html` · `style.css` · `engine.js` (règles, donne, résolution) · `net.js` (Firebase / salon local) · `game.js` (plateau + jeu) · `online.js` (écrans, salons, actions) · `progress.js` (progression, compte Google) · `clock.js` (dessin du cadran) · `sand.js` (message « À ton tour ») · `firebase-config.js` · `img/`

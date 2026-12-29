@@ -17,7 +17,7 @@ const Online = (() => {
     const mine = arr(ids).filter((id) => ch.clocks.includes(id));
     if (!mine.length) return '';
     return `<div class="chipRow"><span>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</span><span class="chips">${mine.map((id) => {
-      const boss = levelById(id).theme === 'boss';
+      const boss = levelById(id).boss;
       return `<i class="chip ${boss ? 'boss' : ''}">${ch.clocks.indexOf(id) + 1}${boss ? ' Boss' : ''}</i>`;
     }).join('')}</span></div>`;
   }).join('');
@@ -50,8 +50,8 @@ const Online = (() => {
           const exists = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id), ready = exists && Progress.isUnlocked(id);
           const lv = LEVELS.find((l) => l.id === id), p = `t${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
-          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.theme === 'boss' ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : !exists ? ', à venir' : ready ? '' : ', verrouillée'}">
-            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !exists ? 'À venir' : !ready ? '🔒' : lv.theme === 'boss' ? 'Boss' : 'Jouer'}</small></button>`;
+          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : !exists ? ', à venir' : ready ? '' : ', verrouillée'}">
+            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !exists ? 'À venir' : !ready ? '🔒' : lv.boss ? 'Boss' : 'Jouer'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
   }
@@ -232,8 +232,9 @@ const Online = (() => {
       const hand = arr((g.hands || {})[uid]);
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
-      const forced = forcedQuarter(levelById(g.levelId), levelById(g.levelId).needle, arr(g.placements).length);
-      if (forced !== null && q !== forced) return undefined;
+      const lv = levelById(g.levelId);
+      if (!canPlaceOn(lv, lv.needle, arr(g.placements).length, cardFromId(cardId).value, q)) return undefined;
+      if (lv.noFaceUp) faceUp = false;
       if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
       g.hands = g.hands || {}; g.reserve = g.reserve || {}; g.played = g.played || {};
       g.hands[uid] = hand.filter((id) => id !== cardId);

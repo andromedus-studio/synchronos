@@ -4,7 +4,7 @@
 const CHAPTERS = Array.from({ length: 10 }, (_, i) => ({
   no: i + 1,
   roman: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i],
-  name: i === 0 ? 'Éveil' : '',          // compléter les noms au fil des chapitres
+  name: ['Éveil', 'Interdit'][i] || '',          // compléter les noms au fil des chapitres
   clocks: [1, 2, 3, 4].map((c) => `${i + 1}-${c}`),
 }));
 
