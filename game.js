@@ -132,7 +132,7 @@ const Sfx = (() => {
     prepare() { try { if (AC) { ctx = ctx || new AC(); if (ctx.state === 'suspended') ctx.resume(); load(); } } catch (_) {} },
     async start() {
       wanted = true; this.stop(true); wanted = true;
-      if (muted || !AC) return;
+      if (muted || Bgm.muted() || !AC) return;
       try { await load(); if (!bufs || !wanted) return; await ctx.resume(); } catch (_) { return; }
       if (!wanted) return;
       kill();
@@ -254,8 +254,11 @@ function buildStage() {
   hold.addEventListener('keyup', () => setPeek(false));
   const chat = el('button', 'chatBtn', '💬<i class="chatDot" hidden></i>'); chat.type = 'button'; chat.hidden = true; chat.setAttribute('aria-label', 'Discussion avec les joueurs');
   chat.addEventListener('click', () => Chat.toggle());
-  const snd = el('button', 'sndBtn', Sfx.muted ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Son de la résolution';
-  snd.addEventListener('click', () => { snd.textContent = Sfx.toggle() ? '🔇' : '🔊'; });
+  const snd = el('button', 'sndBtn', Bgm.muted() ? '🔇' : '🔊'); snd.type = 'button'; snd.title = 'Couper ou remettre tout le son';
+  snd.addEventListener('click', () => {
+    Bgm.setMuted(!Bgm.muted()); snd.textContent = Bgm.muted() ? '🔇' : '🔊';
+    if (Bgm.muted()) Sfx.stop();
+  });
   const sp = el('span'); sp.style.flex = '1';
   dock.append(hold, side, sp, chat, snd);
   wrap.append(dock);

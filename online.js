@@ -49,6 +49,7 @@ const Online = (() => {
       <h3>Paramètres</h3>
       <div><h4>Profil</h4><div id="account">${accountHtml()}</div></div>
       <div><h4>Son</h4>
+        ${toggle('all', 'Son du jeu', !Bgm.muted())}
         ${toggle('music', 'Musiques (OST)', Bgm.isOn('music'))}
         <div class="field"><span>Volume</span><span class="volBox"><input type="range" class="vol" min="0" max="100" step="5" value="${Bgm.volume()}" aria-label="Volume des musiques"><output>${Bgm.volume()} %</output></span></div>
         ${toggle('ambient', 'Ambiance', Bgm.isOn('ambient'))}
@@ -65,9 +66,13 @@ const Online = (() => {
     });
     d.addEventListener('change', (e) => {
       const k = e.target.dataset.set; if (!k) return;
-      if (k !== 'sfx') return Bgm.set(k, e.target.checked);
-      if (Sfx.muted === e.target.checked) Sfx.toggle();
-      document.querySelectorAll('.sndBtn').forEach((b) => (b.textContent = Sfx.muted ? '🔇' : '🔊'));
+      // rallumer un son dans les paramètres annule aussi la coupure générale
+      if (k === 'all' || e.target.checked) Bgm.setMuted(!e.target.checked);
+      if (Bgm.muted()) Sfx.stop();
+      if (k === 'sfx') { if (Sfx.muted === e.target.checked) Sfx.toggle(); }
+      else if (k !== 'all') Bgm.set(k, e.target.checked);
+      d.querySelector('[data-set=all]').checked = !Bgm.muted();
+      document.querySelectorAll('.sndBtn').forEach((b) => (b.textContent = Bgm.muted() ? '🔇' : '🔊'));
     });
     document.body.append(d);
   }
