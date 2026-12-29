@@ -1,33 +1,74 @@
-/* Synchronos — musique et ambiance en boucle, réglables dans les paramètres.
-   Déposer musique.mp3 et ambiance.mp3 à la racine du dépôt : tant qu'ils manquent, rien n'est joué. */
+/* Synchronos — OST en fondu enchaîné, réglables dans les paramètres.
+   Thème dans les menus et les salons, P1 à P4 pendant les épreuves (selon la place de la pendule
+   dans son chapitre), volume divisé par deux pendant la résolution.
+   ambiance.mp3 reste facultatif : tant qu'il manque, rien n'est joué. */
 const Bgm = (() => {
-  const TRACKS = { music: { file: 'musique.mp3', volume: 0.45 }, ambient: { file: 'ambiance.mp3', volume: 0.3 } };
-  let gesture = false;
-  Object.entries(TRACKS).forEach(([k, t]) => {
-    t.on = true; t.el = null; t.missing = false;
-    try { t.on = localStorage.getItem('synchronos:' + k) !== '0'; } catch { /* stockage indisponible */ }
-  });
+  const FILES = {
+    theme: 'theme_synchronos_1.mp3',
+    p1: 'synchronos_P1.mp3', p2: 'synchronos_P2.mp3', p3: 'synchronos_P3.mp3', p4: 'synchronos_P4.mp3',
+    ambient: 'ambiance.mp3',
+  };
+  const AMBIENT_VOLUME = 0.3, FADE_MS = 2000, TICK = 50;
+  const read = (k, def) => { try { return localStorage.getItem('synchronos:' + k) ?? def; } catch { return def; } };
+  const write = (k, v) => { try { localStorage.setItem('synchronos:' + k, v); } catch { /* stockage indisponible */ } };
+  const on = { music: read('music', '1') !== '0', ambient: read('ambient', '1') !== '0' };
+  let volume = Math.min(100, Math.max(0, +read('volume', '50') || 0));
+  let gesture = false, scene = 'theme';
+  const players = {};   // nom → { el, level (0..1, avancement du fondu), missing }
 
-  function sync() {
-    for (const t of Object.values(TRACKS)) {
-      if (!t.on || !gesture || document.hidden || t.missing) { t.el?.pause(); continue; }
-      if (!t.el) {
-        t.el = new Audio(t.file); t.el.loop = true; t.el.volume = t.volume;
-        t.el.addEventListener('error', () => { t.missing = true; });
-      }
-      t.el.play()?.catch(() => { /* lecture refusée : on réessaiera au prochain réglage */ });
+  function player(name) {
+    if (!players[name]) {
+      const p = { el: new Audio(), level: 0, missing: false };
+      p.el.preload = 'none'; p.el.loop = true; p.el.volume = 0;
+      p.el.addEventListener('error', () => { p.missing = true; });
+      p.el.src = FILES[name];
+      players[name] = p;
+    }
+    return players[name];
+  }
+
+  /* quel morceau et à quelle force, d'après l'écran affiché */
+  function current() {
+    const inGame = typeof state !== 'undefined' && document.body.dataset.view === 'game'
+      && ['discussion', 'pose', 'resolution', 'result'].includes(state.phase) && state.level;
+    if (!inGame) return { name: 'theme', duck: 1 };
+    const n = +String(state.level.id).split('-')[1] || 1;
+    return { name: 'p' + ((n - 1) % 4 + 1), duck: state.phase === 'resolution' ? 0.5 : 1 };
+  }
+
+  const play = (p) => { if (p.el.paused) p.el.play()?.catch(() => { /* refusé : nouvel essai au prochain toucher */ }); };
+
+  let duckNow = 1;
+  function tick() {
+    if (!gesture || document.hidden) { Object.values(players).forEach((p) => p.el.pause()); return; }
+    const { name, duck } = current();
+    if (name !== scene) {                       // nouvelle épreuve : le morceau repart du début
+      const p = players[name];
+      if (p && name !== 'theme' && p.level === 0) p.el.currentTime = 0;
+      scene = name;
+    }
+    const step = TICK / FADE_MS;
+    duckNow += Math.max(-step, Math.min(step, duck - duckNow));
+    if (on.music) player(name);
+    if (on.ambient) player('ambient');
+    for (const [k, p] of Object.entries(players)) {
+      const wanted = !p.missing && (k === 'ambient' ? on.ambient : on.music && k === name);
+      p.level = wanted ? Math.min(1, p.level + step) : Math.max(0, p.level - step);
+      const max = k === 'ambient' ? AMBIENT_VOLUME : (volume / 100) * duckNow;
+      p.el.volume = Math.max(0, Math.min(1, p.level * max));
+      if (wanted) play(p); else if (p.level === 0) p.el.pause();
     }
   }
-  // les navigateurs n'autorisent le son qu'après un premier geste
-  ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { gesture = true; sync(); }, { once: true, passive: true }));
-  document.addEventListener('visibilitychange', sync);
+  setInterval(tick, TICK);
+
+  // les navigateurs n'autorisent le son qu'après un premier toucher (relâché) ou clic
+  ['pointerup', 'click', 'keydown'].forEach((e) => document.addEventListener(e, () => { gesture = true; tick(); }, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', tick);
 
   return {
-    isOn: (k) => TRACKS[k].on,
-    set(k, on) {
-      TRACKS[k].on = on; gesture = true;
-      try { localStorage.setItem('synchronos:' + k, on ? '1' : '0'); } catch { /* ignoré */ }
-      sync();
-    },
+    isOn: (k) => on[k],
+    set(k, v) { on[k] = v; gesture = true; write(k, v ? '1' : '0'); tick(); },
+    volume: () => volume,
+    setVolume(v) { volume = Math.min(100, Math.max(0, +v || 0)); write('volume', volume); tick(); },
   };
 })();

@@ -49,15 +49,19 @@ const Online = (() => {
       <h3>Paramètres</h3>
       <div><h4>Profil</h4><div id="account">${accountHtml()}</div></div>
       <div><h4>Son</h4>
-        ${toggle('music', 'Musique du jeu', Bgm.isOn('music'))}
+        ${toggle('music', 'Musiques (OST)', Bgm.isOn('music'))}
+        <div class="field"><span>Volume</span><span class="volBox"><input type="range" class="vol" min="0" max="100" step="5" value="${Bgm.volume()}" aria-label="Volume des musiques"><output>${Bgm.volume()} %</output></span></div>
         ${toggle('ambient', 'Ambiance', Bgm.isOn('ambient'))}
-        ${toggle('sfx', 'Sons de la résolution', !Sfx.muted)}
-        <p class="dim" style="font-size:12px;margin:6px 0 0">La musique et l’ambiance seront ajoutées prochainement.</p></div>
+        ${toggle('sfx', 'Sons de la résolution', !Sfx.muted)}</div>
       <button class="btn" type="button" data-n="close">Fermer</button></div>`;
     d.addEventListener('click', (e) => {
       if (e.target === d || e.target.closest('[data-n=close]')) return closeSettings();
       const n = e.target.closest('[data-n]')?.dataset.n;
       if (n === 'login') Progress.login(); else if (n === 'logout') Progress.logout();
+    });
+    d.addEventListener('input', (e) => {
+      if (!e.target.matches('.vol')) return;
+      Bgm.setVolume(e.target.value); e.target.nextElementSibling.textContent = Bgm.volume() + ' %';
     });
     d.addEventListener('change', (e) => {
       const k = e.target.dataset.set; if (!k) return;

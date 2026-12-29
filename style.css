@@ -126,7 +126,7 @@ body[data-view=game] #screens{display:none}
 .lab{font:700 12px system-ui;color:var(--gold);text-transform:uppercase;letter-spacing:.08em}
 input[type=text],.box input:not([type]),#pseudo,#rname{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit;width:100%}
 .box input:focus{outline:2px solid var(--gold);outline-offset:1px}
-.back{align-self:flex-start;background:none;border:0;color:var(--gold);padding:0}
+button.back{align-self:flex-start;background:none;border:0;color:var(--gold);padding:0}
 .chk{display:flex;gap:8px;align-items:center;padding:3px 0}
 .chk input{accent-color:var(--gold)}
 .list{display:flex;flex-direction:column;gap:10px}
@@ -313,8 +313,7 @@ body[data-view=screens] #btnReset{display:none}
 .other{display:flex;align-items:center;gap:3px;padding:3px 7px;border:1px solid var(--line);border-radius:9px;font-size:12px;color:var(--dim)}
 .other.cur{border-color:var(--gold);color:var(--gold2)}
 .other span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:2px}
-.other img{width:18px;height:33px;border-radius:3px;border:1.5px solid #fff0c4;display:block}
-.other img.lunar{border-color:#7f97e0}
+.other img{width:18px;height:33px;border-radius:3px;display:block}
 .other img.rsv{opacity:.45}
 .other em{font-size:11px}
 
@@ -348,5 +347,10 @@ body[data-view=screens] .top #who{margin-left:auto}
 .btn:disabled{animation-play-state:paused}
 
 /* ---------- boutons retour bien visibles ---------- */
-.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid var(--gold);background:#141c38;color:var(--gold2);font-weight:700;font-size:16px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
-.back:active{background:var(--gold);color:#1a1405}
+button.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid var(--gold);background:#141c38;color:var(--gold2);font-weight:700;font-size:16px;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+button.back:active{background:var(--gold);color:#1a1405}
+
+/* ---------- volume des musiques ---------- */
+.volBox{display:flex;align-items:center;gap:8px}
+.volBox input{width:140px;accent-color:var(--gold);height:30px}
+.volBox output{min-width:44px;text-align:right;font-size:13px;color:var(--dim)}
