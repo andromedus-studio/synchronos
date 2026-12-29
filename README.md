@@ -54,3 +54,6 @@ Les niveaux sont des données dans `engine.js` (`LEVELS`) : thème du cadran, qu
 
 ## Fichiers
 `index.html` · `style.css` · `engine.js` (règles, donne, résolution) · `net.js` (Firebase / salon local) · `game.js` (plateau + jeu) · `online.js` (écrans, salons, actions) · `progress.js` (progression, compte Google) · `clock.js` (dessin du cadran) · `sand.js` (message « À ton tour ») · `firebase-config.js` · `img/`
+
+## Musique et ambiance
+Déposer `musique.mp3` et `ambiance.mp3` à la racine : ils sont lus en boucle (réglages dans ⚙️).

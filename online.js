@@ -40,6 +40,36 @@ const Online = (() => {
   }
   const countLabel = () => `Chapitres et horloges · ${Progress.count()}/${Progress.total}`;
 
+  /* ---------- Paramètres (fenêtre ouverte depuis l'en-tête, aussi pendant une partie) ---------- */
+  const toggle = (k, label, on) => `<div class="field"><span>${label}</span><label class="toggle"><input type="checkbox" data-set="${k}" aria-label="${label}" ${on ? 'checked' : ''}><i></i></label></div>`;
+  function openSettings() {
+    closeSettings();
+    const d = document.createElement('div'); d.id = 'settingsPop';
+    d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true" aria-label="Paramètres">
+      <h3>Paramètres</h3>
+      <div><h4>Profil</h4><div id="account">${accountHtml()}</div></div>
+      <div><h4>Son</h4>
+        ${toggle('music', 'Musique du jeu', Bgm.isOn('music'))}
+        ${toggle('ambient', 'Ambiance', Bgm.isOn('ambient'))}
+        ${toggle('sfx', 'Sons de la résolution', !Sfx.muted)}
+        <p class="dim" style="font-size:12px;margin:6px 0 0">La musique et l’ambiance seront ajoutées prochainement.</p></div>
+      <button class="btn" type="button" data-n="close">Fermer</button></div>`;
+    d.addEventListener('click', (e) => {
+      if (e.target === d || e.target.closest('[data-n=close]')) return closeSettings();
+      const n = e.target.closest('[data-n]')?.dataset.n;
+      if (n === 'login') Progress.login(); else if (n === 'logout') Progress.logout();
+    });
+    d.addEventListener('change', (e) => {
+      const k = e.target.dataset.set; if (!k) return;
+      if (k !== 'sfx') return Bgm.set(k, e.target.checked);
+      if (Sfx.muted === e.target.checked) Sfx.toggle();
+      document.querySelectorAll('.sndBtn').forEach((b) => (b.textContent = Sfx.muted ? '🔇' : '🔊'));
+    });
+    document.body.append(d);
+  }
+  function closeSettings() { $('#settingsPop')?.remove(); }
+  $('#btnSettings').addEventListener('click', openSettings);
+
   /* ---------- Chapitres ---------- */
   function chaptersHtml() {
     return CHAPTERS.map((ch) => {
@@ -47,18 +77,18 @@ const Online = (() => {
       return `<section class="chapter ${n === 4 ? 'full' : ''}">
         <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
-          const exists = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id), ready = exists && Progress.isUnlocked(id);
+          const ready = LEVELS.some((l) => l.id === id), ok = Progress.isDone(id);
           const lv = LEVELS.find((l) => l.id === id), p = `t${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
-          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : !exists ? ', à venir' : ready ? '' : ', verrouillée'}">
-            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !exists ? 'À venir' : !ready ? '🔒' : lv.boss ? 'Boss' : 'Jouer'}</small></button>`;
+          return `<button class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''}" data-n="play" data-id="${id}" ${ready ? '' : 'disabled'} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}${ok ? ', réussie' : ready ? '' : ', à venir'}">
+            ${art}<span class="num">${i + 1}</span><small>${ok ? '✓ Réussie' : !ready ? 'À venir' : lv.boss ? 'Boss' : 'Jouer'}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
   }
   function showChapters() {
     show(`<button class="back" data-n="title">← Retour</button><h2>Chapitres et horloges</h2>
       <p class="dim" id="progCount">${Progress.count()} / ${Progress.total} horloges réussies</p>
-      <p class="note">Toucher une horloge lance une partie sur cet appareil. Pour jouer à distance, crée un salon.</p>
+      <p class="note">Toutes les horloges sont ouvertes en partie locale, pour s’entraîner : elle ne compte pas. Les ✓ se gagnent en salon.</p>
       <div id="chapterList" class="list">${chaptersHtml()}</div>`, 'chapters');
   }
 
@@ -88,8 +118,7 @@ const Online = (() => {
         <p class="note">${fb ? 'Serveur Firebase actif : les salons sont visibles par tous les joueurs.'
           : 'Mode test local : les salons ne sont visibles que dans les onglets de <b>ce navigateur</b>. Pour jouer à distance, renseigne <code>firebase-config.js</code> et héberge la page (GitHub Pages).'}</p>
       </div>
-      <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>
-      <div class="box" id="account">${accountHtml()}</div>`, 'title');
+      <button class="btn" id="btnChapters" data-n="chapters">${countLabel()}</button>`, 'title');
     unsubList = db.on(BASE, (all) => {
       const badge = $('#openCount'), line = $('#openLine'); if (!badge || !line) return;
       const n = waiting(all).filter(isOpen).length;
@@ -283,8 +312,6 @@ const Online = (() => {
     else if (n === 'local') startLocal();
     else if (n === 'chapters') showChapters();
     else if (n === 'play') startLocal(b.dataset.id);
-    else if (n === 'login') Progress.login();
-    else if (n === 'logout') Progress.logout();
     else if (n === 'title') showTitle();
     else if (n === 'form') { form[b.dataset.k] = +b.dataset.v; showCreate(); }
     else if (n === 'open') openLobby();

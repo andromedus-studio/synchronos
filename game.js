@@ -68,6 +68,40 @@ const GEAR_DEFS = `<defs>
   <radialGradient id="gearSpec" cx="30%" cy="24%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
   <radialGradient id="gearHub" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#f6e3a6"/><stop offset=".5" stop-color="#a47c33"/><stop offset="1" stop-color="#3b2a0d"/></radialGradient></defs>`;
 
+/* orbites, aiguilles lentes, constellations, lune, étoiles filantes et sabliers */
+function skyAndTime() {
+  const G = '#f3dc9a', turn = (cx, cy, dur, body, back) => `<g class="gear" style="transform-origin:${cx}px ${cy}px;animation-duration:${dur}s${back ? ';animation-direction:reverse' : ''}">${body}</g>`;
+  let s = '';
+  [[200, 46, 9, '#e9a66b', 0], [300, 95, 13, '#8fb7e8', 1], [410, 170, 7, '#d8c6ff', 0]].forEach(([r, dur, size, color, back]) => {   // orbites et planètes
+    s += `<circle cx="800" cy="520" r="${r}" fill="none" stroke="${G}" stroke-opacity=".12" stroke-dasharray="2 9"/>`;
+    s += turn(800, 520, dur, `<circle cx="${800 + r}" cy="520" r="${size * 2.2}" fill="${color}" opacity=".12"/><circle cx="${800 + r}" cy="520" r="${size}" fill="${color}" opacity=".75"/>`, back);
+  });
+  // le temps : deux grandes aiguilles
+  s += turn(800, 520, 90, `<path d="M794 540 L800 140 L806 540 Z" fill="${G}" opacity=".13"/>`);
+  s += turn(800, 520, 1080, `<path d="M791 535 L800 270 L809 535 Z" fill="${G}" opacity=".17"/>`);
+  // constellations
+  [[[590, 150], [640, 110], [695, 175], [760, 140], [790, 205]], [[890, 760], [950, 720], [1000, 790], [940, 850], [890, 760]]].forEach((pts, i) => {
+    s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#bfd8ff" stroke-opacity=".22"/>`;
+    pts.forEach(([x, y], k) => (s += `<circle class="spark" cx="${x}" cy="${y}" r="3" fill="#eaf2ff" style="animation-delay:${k * 0.7 + i}s;animation-duration:4s"/>`));
+  });
+  // croissant de lune
+  s += `<g class="floaty"><path d="M985 75 A52 52 0 1 1 985 175 A68 68 0 0 0 985 75Z" fill="#f6e6b4" opacity=".55"/></g>`;
+  // étoiles filantes
+  [[980, 40, 1], [760, 300, 6], [1040, 560, 11]].forEach(([x, y, d]) => {
+    s += `<g class="shoot" style="animation-delay:${d}s"><line x1="${x}" y1="${y}" x2="${x + 70}" y2="${y - 40}" stroke="url(#trail)" stroke-width="3" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="3" fill="#fff"/></g>`;
+  });
+  // sabliers qui coulent puis se retournent
+  [[590, 830, 0.9, 0], [1030, 420, 0.55, 5]].forEach(([x, y, k, d]) => {
+    s += `<g transform="translate(${x} ${y}) scale(${k})" opacity=".34"><g class="flip" style="animation-delay:${d}s">
+      <path d="M-30 -52H30M-30 52H30" stroke="${G}" stroke-width="7" stroke-linecap="round"/>
+      <path d="M-24 -48C-24 -14 -4 -12 -4 0S-24 14 -24 48H24C24 14 4 12 4 0S24 -14 24 -48Z" fill="none" stroke="${G}" stroke-width="2.5"/>
+      <path class="sandTop" d="M-17 -34H17C12 -18 3 -10 0 -4C-3 -10 -12 -18 -17 -34Z" fill="${G}" style="animation-delay:${d}s"/>
+      <path class="sandLow" d="M-21 46C-14 30 -6 24 0 22C6 24 14 30 21 46Z" fill="${G}" style="animation-delay:${d}s"/>
+      <line class="stream" x1="0" y1="-4" x2="0" y2="42" stroke="${G}" stroke-width="2" stroke-dasharray="3 5"/></g></g>`;
+  });
+  return `<defs><linearGradient id="trail" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>` + s;
+}
+
 function buildBackground() {
   if (document.getElementById('bg')) return;
   const NS = 'http://www.w3.org/2000/svg', bg = document.createElement('div'); bg.id = 'bg'; bg.setAttribute('aria-hidden', 'true');
@@ -84,6 +118,7 @@ function buildBackground() {
   G.forEach(([x, y, r, n, d, dir, t]) => { svg += gear(x, y, r, n, { dur: d, dir, teal: t === 't', op: t === 'g' ? 0.3 : 0.26, phase: (x + y) % 30 }); });
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 44; i++) svg += `<circle class="spark" cx="${(rnd() * 1600).toFixed(0)}" cy="${(rnd() * 1000).toFixed(0)}" r="${(0.8 + rnd() * 1.8).toFixed(1)}" fill="${i % 3 ? '#f3dc9a' : '#bfa8ff'}" style="animation-delay:${(rnd() * 6).toFixed(1)}s;animation-duration:${(3 + rnd() * 4).toFixed(1)}s"/>`;
+  svg += skyAndTime();
   svg += `<defs><radialGradient id="vig" cx="50%" cy="48%" r="75%"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#vig)"/>`;
   bg.innerHTML = svg + '</svg>';
   document.body.prepend(bg);
@@ -535,6 +570,7 @@ function renderPanel() {
       <ul class="checks">${r.checks.map((c, i) => `<li class="${c.ok ? 'ok' : 'no'}" style="animation-delay:${i * 120}ms"><span class="ic">${c.ok ? '✓' : '✗'}</span><span>${c.label}${c.detail ? `<small>${c.detail}</small>` : ''}</span></li>`).join('')}</ul>`;
     if (state.demo) h += `<p class="note">Exemple du livret : 3 · 8 · 11 · 11 · 20 · 24.</p>`;
     else if (!r.success) h += `<p class="note">Défaite : <b>+1 indice</b> (carte face visible) à la prochaine partie, ${state.bonus}/3 indices bonus.</p>`;
+    if (!online && !state.demo && r.success) h += `<p class="note">Partie locale : elle ne compte pas dans la progression.</p>`;
     h += `<div class="row">`;
     if (!state.demo) {
       if (host) {
@@ -618,7 +654,6 @@ async function runResolution(demo) {
   }
   state.active = null; state.needleAngle = needleRest() + 360; renderStage(); await sleep(900); if (!alive()) return;
   Sfx.stop();
-  if (!demo && ev.success) Progress.complete(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
   renderAll();
