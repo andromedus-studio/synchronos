@@ -112,28 +112,28 @@ const LEVELS = [
   },
   {
     id: '4-1', chapter: 'Tumulte', chapterNo: 'IV', clock: 1, title: 'Tumulte IV · Horloge 1',
-    theme: 'lagon', needle: 0, noLimit: false, order: 'desc',
+    theme: 'lagon', needle: 0, noLimit: false, turnable: true, order: 'desc',
     quarters: [
       { rules: [{ type: 'first', n: 1 }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'count', n: 1 }] }, { rules: [] }, { rules: [] },
     ],
   },
   {
     id: '4-2', chapter: 'Tumulte', chapterNo: 'IV', clock: 2, title: 'Tumulte IV · Horloge 2',
-    theme: 'corail', needle: 0, noLimit: false, order: 'asc',
+    theme: 'corail', needle: 0, noLimit: false, turnable: true, order: 'asc',
     quarters: [
       { rules: [{ type: 'max' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'first', n: 1 }] },
     ],
   },
   {
     id: '4-3', chapter: 'Tumulte', chapterNo: 'IV', clock: 3, title: 'Tumulte IV · Horloge 3',
-    theme: 'abysses', needle: 0, noLimit: false, order: 'hand',
+    theme: 'abysses', needle: 0, noLimit: false, turnable: true, order: 'hand',
     quarters: [
       { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] },
     ],
   },
   {
     id: '4-4', chapter: 'Tumulte', chapterNo: 'IV', clock: 4, title: 'Tumulte IV · Horloge 4 · Boss',
-    theme: 'tortue', needle: 0, noLimit: false, order: 'hand', boss: true,
+    theme: 'tortue', needle: 0, noLimit: false, turnable: true, order: 'hand', boss: true,
     quarters: [
       { rules: [] }, { rules: [] }, { rules: [{ type: 'target', v: 12 }] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'max' }] }, { rules: [] },
     ],
