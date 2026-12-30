@@ -183,8 +183,8 @@ function showRulePopup(qi, rules) {
     <div class="popChip">${rules.map(ruleLabel).join(' · ')}</div>${rules.map((r) => `<p>${describeRule(r)}.</p>`).join('')}
     <ul>${legend}<li>${state.level.noLimit ? '<b>∞</b> : pas de plafond à 24 sur cette horloge' : '<b>24</b> maximum par quartier'}</li></ul>
     <p class="dim">Rappel : les valeurs doivent croître (≥) dans le sens horaire, à partir de l’aiguille.</p><button class="btn" type="button">Compris</button></div>`;
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
-  document.body.append(d);
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) Fade.close(d); });
+  document.body.append(d); Fade.into(d, 220);
 }
 
 function showCenterPopup(order) {
@@ -193,8 +193,8 @@ function showCenterPopup(order) {
   d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>Règle du centre</h3>
     <div class="popChip">${order.label}</div><p>${order.text}.</p>
     <p class="dim">Les cartes qui ne peuvent pas encore être jouées sont grisées dans ta main.</p><button class="btn" type="button">Compris</button></div>`;
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
-  document.body.append(d);
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) Fade.close(d); });
+  document.body.append(d); Fade.into(d, 220);
 }
 
 /* =============================  CHAT (bulle de dialogue)  ============================= */
@@ -620,7 +620,7 @@ function renderPanel() {
     h += `<button class="btn alt" data-a="menu">${online ? 'Quitter' : 'Menu'}</button></div>`;
   }
   panel.innerHTML = h;
-  if (panel.dataset.ph !== P) { panel.dataset.ph = P; panel.scrollTop = 0; }     // nouvelle phase : panneau remis en haut
+  if (panel.dataset.ph !== P) { panel.dataset.ph = P; panel.scrollTop = 0; Fade.into(panel); }     // nouvelle phase : panneau remis en haut
 }
 
 let turnShown = null;
@@ -632,7 +632,9 @@ function announceTurn() {
   turnShown = k; Sand.show('À ton tour');
 }
 
+let clockShown = null;
 function renderAll() {
+  if (clockShown !== state.level.id) { if (clockShown) Fade.into(stage, 500); clockShown = state.level.id; }
   if (state.phase !== 'resolution') { Sfx.stop(); camera(null); } renderPanel(); renderStage(); announceTurn(); }
 
 /* =============================  DÉROULEMENT  ============================= */
@@ -832,7 +834,9 @@ function startLocal(levelId) {
   state.rot = 0; state.turnDeg = 0;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
-function goMenu() { Sand.stop(); turnShown = null; Chat.reset(); state.runId++; if (isOnline()) Online.leave(); else Online.showTitle(); }
+function goMenu() {
+  Fade.go(() => { Sand.stop(); turnShown = null; Chat.reset(); state.runId++; return isOnline() ? Online.leave() : Online.showTitle(); });
+}
 $('#btnReset').addEventListener('click', goMenu);
 new ResizeObserver(() => renderStage()).observe(stage);
 buildBackground();

@@ -8,9 +8,15 @@ const Online = (() => {
   let code = null, unsubLob = null, unsubList = null, flash = '';
   const form = { name: '', max: 4, start: null };
 
-  const setView = (v) => { document.body.dataset.view = v; $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
+  const setView = (v) => { const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
-  function show(html, cls = '') { stopList(); screens.innerHTML = `<div class="screen ${cls}">${html}</div>`; setView('screens'); }
+  function show(html, cls = '') {
+    stopList();
+    const fresh = screens.firstElementChild?.className !== `screen ${cls}`;      // nouvel écran (pas un simple rafraîchissement)
+    screens.innerHTML = `<div class="screen ${cls}">${html}</div>`;
+    if (fresh && document.body.dataset.view === 'screens') Fade.into(screens);
+    setView('screens');
+  }
   const savePseudo = (v) => { pseudo = v.trim().slice(0, 16); try { localStorage.setItem(KEY, pseudo); } catch { /* ignoré */ } };
   /* pendules d'un salon : une ligne par chapitre, une pastille par horloge */
   const levelChips = (ids) => CHAPTERS.map((ch) => {
@@ -56,7 +62,7 @@ const Online = (() => {
         ${toggle('sfx', 'Sons de la résolution', !Sfx.muted)}</div>
       <button class="btn" type="button" data-n="close">Fermer</button></div>`;
     d.addEventListener('click', (e) => {
-      if (e.target === d || e.target.closest('[data-n=close]')) return closeSettings();
+      if (e.target === d || e.target.closest('[data-n=close]')) return Fade.close(d);
       const n = e.target.closest('[data-n]')?.dataset.n;
       if (n === 'login') Progress.login(); else if (n === 'logout') Progress.logout();
     });
@@ -70,7 +76,7 @@ const Online = (() => {
       if (k !== 'sfx') return Bgm.set(k, e.target.checked);
       if (Sfx.muted === e.target.checked) Sfx.toggle();
     });
-    document.body.append(d);
+    document.body.append(d); Fade.into(d, 260);
   }
   function closeSettings() { $('#settingsPop')?.remove(); }
   $('#btnSettings').addEventListener('click', openSettings);
@@ -116,6 +122,7 @@ const Online = (() => {
     teardown(); flash = msg || '';
     const fb = Net.mode === 'firebase';
     show(`
+      <button type="button" class="bookBtn" data-n="book" aria-label="Règles du jeu">${Book.icon()}<span>Règles</span></button>
       <div class="hero"><svg class="heroClock" viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, 'nuit', 'h-')}${clockHub(100, false, 'h-')}</svg><img class="heroNeedle" src="needle.svg?v=20261229-1045" alt=""></div>
       <h1>Synchronos</h1>
       <p class="dim">Jeu coopératif de pendules — fan-made d’après <i>Take Time</i></p>
@@ -318,19 +325,20 @@ const Online = (() => {
   screens.addEventListener('click', (e) => {
     const b = e.target.closest('[data-n]'); if (!b || b.disabled || b.tagName === 'INPUT') return;
     const n = b.dataset.n;
-    if (n === 'create') { flash = ''; showCreate(); }
-    else if (n === 'browse') showBrowse();
-    else if (n === 'local') startLocal();
-    else if (n === 'chapters') showChapters();
-    else if (n === 'play') startLocal(b.dataset.id);
-    else if (n === 'title') showTitle();
+    if (n === 'book') Book.open();
+    else if (n === 'create') Fade.go(() => { flash = ''; showCreate(); });
+    else if (n === 'browse') Fade.go(showBrowse);
+    else if (n === 'local') Fade.go(() => startLocal());
+    else if (n === 'chapters') Fade.go(showChapters);
+    else if (n === 'play') Fade.go(() => startLocal(b.dataset.id));
+    else if (n === 'title') Fade.go(() => showTitle());
     else if (n === 'form') { form[b.dataset.k] = +b.dataset.v; showCreate(); }
     else if (n === 'pick') { form.start = b.dataset.id; const y = scrollY; showCreate(); scrollTo(0, y); }
     else if (n === 'open') openLobby();
     else if (n === 'join') join(b.dataset.c);
     else if (n === 'start') startGame();
     else if (n === 'kick') db.remove(`${BASE}/${code}/players/${b.dataset.u}`);
-    else if (n === 'leave') leave();
+    else if (n === 'leave') Fade.go(leave);
   });
   screens.addEventListener('input', (e) => {
     if (e.target.id === 'pseudo') {
