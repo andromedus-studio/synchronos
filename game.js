@@ -187,6 +187,16 @@ function showRulePopup(qi, rules) {
   document.body.append(d);
 }
 
+function showCenterPopup(order) {
+  document.getElementById('rulePop')?.remove();
+  const d = document.createElement('div'); d.id = 'rulePop';
+  d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>Règle du centre</h3>
+    <div class="popChip">${order.label}</div><p>${order.text}.</p>
+    <p class="dim">Les cartes qui ne peuvent pas encore être jouées sont grisées dans ta main.</p><button class="btn" type="button">Compris</button></div>`;
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) d.remove(); });
+  document.body.append(d);
+}
+
 /* =============================  CHAT (bulle de dialogue)  ============================= */
 const Chat = (() => {
   let box = null, open = false, seen = '';
@@ -444,6 +454,16 @@ function renderStage() {
   }
   for (const [k, e] of cardEls) if (!alive.has(k)) { e.remove(); cardEls.delete(k); }
 
+  // règle du centre : pastille posée sur l'anneau de l'aiguille
+  let mid = stage.querySelector('.centerRule');
+  if (!mid) { mid = el('button', 'centerRule'); mid.type = 'button'; stage.append(mid); }
+  const order = ORDERS[lvl.order];
+  mid.hidden = !order;
+  if (order) {
+    mid.textContent = order.label; mid.title = order.text; mid.onclick = () => showCenterPopup(order);
+    mid.style.left = g.c + 'px'; mid.style.top = g.c + 'px'; mid.style.fontSize = Math.max(11, Math.min(17, g.S * 0.034)) + 'px';
+  }
+
   // défis : dans le cône du quartier, derrière les cartes ; la rotation suit un arc de cercle
   const rb = g.R + g.gap / 2;
   for (let p = 0; p < QUARTERS; p++) {
@@ -471,8 +491,9 @@ function rulesBlock() {
   const lvl = state.level;
   const rows = lvl.quarters.map((qd, i) => (!qd.rules.length ? '' : `<li><span class="qn">${i + 1}</span>
     <span class="qt">${qd.rules.map((r) => `<span><b>${ruleLabel(r)}</b>${describeRule(r)}</span>`).join('')}</span></li>`)).join('');
+  const center = lvl.order ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${ORDERS[lvl.order].label}</b>Au centre : ${ORDERS[lvl.order].text.toLowerCase()}</span></span></li>` : '';
   return `<div class="clockRules"><h3>Règles de l’horloge</h3>
-    ${rows ? `<ul class="qrules">${rows}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
+    ${rows || center ? `<ul class="qrules">${center}${rows}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
     <ul class="common"><li>Au moins 1 carte par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
     <li>${lvl.noLimit ? 'Pas de limite à 24' : '24 maximum par quartier'}</li>${lvl.noFaceUp ? '<li class="alert">Aucune carte face visible</li>' : ''}</ul></div>`;
 }
@@ -548,7 +569,7 @@ function renderPanel() {
     if (online) h += `<div><h3>Tes cartes</h3>${faces(state.me)}</div>`;
     else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
     h += `<div><h3>Cartes de chacun (dos)</h3>${handsOverview()}</div>
-      ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
+      ${usesReserve(state.nPlayers, state.level) ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
     else h += `<div class="field"><span>Qui joue la 1<sup>re</sup> carte ?</span><span class="seg">${state.players.map((_, i) => `<button data-a="starter" data-v="${i}" class="${state.starter === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>
       <button class="btn" data-a="toPose">Nous avons regardé nos cartes → Pose</button>`;
@@ -568,8 +589,9 @@ function renderPanel() {
     } else {
       const can = myTurn(), free = left - [...state.glow].filter((id) => mine.hand.some((c) => c.id === id)).length;
       h += `${othersStrip(idx)}<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
-        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''}" data-id="${c.id}" ${can ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
+        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''} ${canPlay(state.level, mine.hand, c.id) ? '' : 'off'}" data-id="${c.id}" ${can && canPlay(state.level, mine.hand, c.id) ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
         ${forcedQuarter(state.level, state.needle, state.placements.length) !== null ? `<p class="hint forced">Cette carte doit aller sur le quartier n°${((forcedQuarter(state.level, state.needle, state.placements.length) - state.needle + QUARTERS) % QUARTERS) + 1}.</p>` : ''}
+        ${state.level.order ? `<p class="hint forced">${ORDERS[state.level.order].text}.</p>` : ''}
         ${blindLine()}${Progress.isDone('1-1') || state.level.noFaceUp ? '' : `<p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`}`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
@@ -622,7 +644,7 @@ function resetBoard() {
 }
 
 function newLocalGame() {
-  const dealt = deal(state.nPlayers);
+  const dealt = deal(state.nPlayers, state.level);
   state.players = dealt.map((d) => ({ ...d, played: 0 }));
   state.cards = {}; dealt.forEach((d) => [...d.hand, ...d.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = []; resetBoard();
@@ -644,7 +666,7 @@ async function confirmPlay() {
   state.placements.push({ card, quarter, order: state.placements.length + 1, faceUp, owner: state.cur });
   if (faceUp) state.faceUsed++;
   state.selected = state.pending = null; state.pendingFace = false;
-  if (state.nPlayers === 2 && p.played === 2) { p.hand.push(...p.reserve); p.reserve = []; }
+  if (state.nPlayers === 2 && p.played === 2 && p.reserve.length) { p.hand.push(...p.reserve); p.reserve = []; }
   if (state.placements.length >= 12) { state.cur = -1; renderAll(); setTimeout(() => runResolution(false), 700); return; }
   let next = (state.cur + 1) % state.nPlayers, guard = 0;
   while (!state.players[next].hand.length && guard++ < state.nPlayers) next = (next + 1) % state.nPlayers;
@@ -770,6 +792,8 @@ panel.addEventListener('change', (e) => {
 stage.addEventListener('click', (e) => {
   const h = e.target.closest('.hit'); if (!h || state.phase !== 'pose' || !state.selected || !myTurn()) return;
   if (!canPlaceOn(state.level, state.needle, state.placements.length, state.cards[state.selected].value, +h.dataset.q)) return;
+  const hand = state.players[isOnline() ? state.me : state.cur]?.hand || [];
+  if (!canPlay(state.level, hand, state.selected)) return;
   playNow(state.selected, +h.dataset.q);            // pose immédiate, sans validation
 });
 function playNow(cardId, quarter) {

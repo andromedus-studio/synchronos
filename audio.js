@@ -84,3 +84,14 @@ const Bgm = (() => {
     setVolume(v) { volume = Math.min(100, Math.max(0, +v || 0)); write('volume', volume); tick(); },
   };
 })();
+
+/* Son des boutons de sable (les boutons jaunes). Coupé par « Son du jeu (tout) ». */
+(() => {
+  const tap = new Audio('touche%20sable.mp3');
+  tap.preload = 'auto';
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('.btn:not(.alt)');
+    if (!b || b.disabled || !Bgm.isOn('all')) return;
+    tap.currentTime = 0; tap.play()?.catch(() => { /* fichier absent ou son refusé */ });
+  }, { capture: true });
+})();

@@ -110,6 +110,34 @@ const LEVELS = [
       { rules: [{ type: 'target', v: 6 }] }, { rules: [{ type: 'min', color: 'solar' }] }, { rules: [] }, { rules: [{ type: 'max', color: 'lunar' }] }, { rules: [] }, { rules: [{ type: 'count', n: 2 }] },
     ],
   },
+  {
+    id: '4-1', chapter: 'Chapitre', chapterNo: 'IV', clock: 1, title: 'Chapitre IV · Horloge 1',
+    theme: 'lagon', needle: 0, noLimit: false, order: 'desc',
+    quarters: [
+      { rules: [{ type: 'first', n: 1 }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'count', n: 1 }] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '4-2', chapter: 'Chapitre', chapterNo: 'IV', clock: 2, title: 'Chapitre IV · Horloge 2',
+    theme: 'corail', needle: 0, noLimit: false, order: 'asc',
+    quarters: [
+      { rules: [{ type: 'max' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'first', n: 1 }] },
+    ],
+  },
+  {
+    id: '4-3', chapter: 'Chapitre', chapterNo: 'IV', clock: 3, title: 'Chapitre IV · Horloge 3',
+    theme: 'abysses', needle: 0, noLimit: false, order: 'hand',
+    quarters: [
+      { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] }, { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [] },
+    ],
+  },
+  {
+    id: '4-4', chapter: 'Chapitre', chapterNo: 'IV', clock: 4, title: 'Chapitre IV · Horloge 4 · Boss',
+    theme: 'tortue', needle: 0, noLimit: false, order: 'hand', boss: true,
+    quarters: [
+      { rules: [] }, { rules: [] }, { rules: [{ type: 'target', v: 12 }] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'max' }] }, { rules: [] },
+    ],
+  },
 ];
 
 const COLOR_NAME = { solar: 'Solaire', lunar: 'Lunaire' };
@@ -163,6 +191,26 @@ function turned(level, rot) {
   return { ...level, quarters: level.quarters.map((_, p) => level.quarters[(p - rot + QUARTERS) % QUARTERS]) };
 }
 
+/* Règle au centre de l'aiguille : ordre dans lequel chaque joueur pose ses propres cartes. */
+const ORDERS = {
+  desc: { label: '12→1', text: 'Chaque joueur pose ses cartes de la plus grande à la plus petite' },
+  asc: { label: '1→12', text: 'Chaque joueur pose ses cartes de la plus petite à la plus grande' },
+  hand: { label: 'G→D', text: 'Chaque joueur pose ses cartes de gauche à droite, dans l’ordre reçu à la donne' },
+};
+
+/* La carte peut-elle être jouée maintenant ? (hand = cartes restantes, dans l'ordre de la donne) */
+function canPlay(level, hand, cardId) {
+  const card = hand.find((c) => c.id === cardId);
+  if (!card) return false;
+  if (level.order === 'hand') return hand[0].id === cardId;
+  if (level.order === 'desc') return hand.every((c) => c.value <= card.value);
+  if (level.order === 'asc') return hand.every((c) => c.value >= card.value);
+  return true;
+}
+
+/* Avec « grand → petit » ou l'inverse, une réserve arrivant plus tard rendrait l'ordre impossible : pas de réserve. */
+const usesReserve = (nPlayers, level) => nPlayers === 2 && level?.order !== 'desc' && level?.order !== 'asc';
+
 /* ---------- Cartes ---------- */
 function makeDeck() {
   const deck = [];
@@ -181,12 +229,12 @@ function shuffle(a) {
 }
 
 /* Donne : 12 cartes sur 24. 2 joueurs : 6 chacun (lot de 4 + réserve de 2) ; 3 : 4 ; 4 : 3. */
-function deal(nPlayers) {
+function deal(nPlayers, level) {
   const cards = shuffle(makeDeck()).slice(0, 12);
   const per = 12 / nPlayers;
   return Array.from({ length: nPlayers }, (_, i) => {
     const mine = cards.slice(i * per, (i + 1) * per);
-    return nPlayers === 2
+    return usesReserve(nPlayers, level)
       ? { hand: mine.slice(0, 4), reserve: mine.slice(4) }
       : { hand: mine, reserve: [] };
   });
@@ -306,18 +354,18 @@ const cardFromId = (id) => { const [color, v] = String(id).split('_'); return { 
 const levelById = (id) => LEVELS.find((l) => l.id === id) || LEVELS[0];
 
 /* Donne en ligne : identifiants de cartes par joueur (2 joueurs : lot de 4 + réserve de 2). */
-function dealIds(order) {
+function dealIds(order, level) {
   const cards = shuffle(makeDeck()).slice(0, 12);
   const n = order.length, per = 12 / n, hands = {}, reserve = {};
   order.forEach((u, i) => {
     const mine = cards.slice(i * per, (i + 1) * per).map((c) => c.id);
-    if (n === 2) { hands[u] = mine.slice(0, 4); reserve[u] = mine.slice(4); } else { hands[u] = mine; reserve[u] = []; }
+    if (usesReserve(n, level)) { hands[u] = mine.slice(0, 4); reserve[u] = mine.slice(4); } else { hands[u] = mine; reserve[u] = []; }
   });
   return { hands, reserve };
 }
 
 function newGameNode(order, levelId, attempt, bonus, rot) {
-  const d = dealIds(order);
+  const d = dealIds(order, levelById(levelId));
   return {
     phase: 'discussion', levelId, attempt, bonus: bonus || 0, rot: rot || 0, order,
     hands: d.hands, reserve: d.reserve,

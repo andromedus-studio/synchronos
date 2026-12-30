@@ -264,6 +264,7 @@ const Online = (() => {
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
       const lv = turned(levelById(g.levelId), g.rot || 0);
+      if (!canPlay(lv, hand.map(cardFromId), cardId)) return undefined;
       if (!canPlaceOn(lv, lv.needle, arr(g.placements).length, cardFromId(cardId).value, q)) return undefined;
       if (lv.noFaceUp) faceUp = false;
       if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
@@ -273,7 +274,7 @@ const Online = (() => {
       g.placements.push({ id: cardId, q, f: faceUp ? 1 : 0, u: uid, o: g.placements.length + 1 });
       if (faceUp) g.faceUsed = (g.faceUsed || 0) + 1;
       g.played[uid] = (g.played[uid] || 0) + 1;
-      if (order.length === 2 && g.played[uid] === 2) { g.hands[uid] = g.hands[uid].concat(arr(g.reserve[uid])); g.reserve[uid] = []; }
+      if (order.length === 2 && g.played[uid] === 2 && arr(g.reserve[uid]).length) { g.hands[uid] = g.hands[uid].concat(arr(g.reserve[uid])); g.reserve[uid] = []; }
       if (g.placements.length >= 12) {
         const ev = evaluate(lv, g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
         g.phase = 'resolution'; g.turn = null; g.success = ev.success;

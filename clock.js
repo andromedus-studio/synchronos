@@ -1,9 +1,14 @@
 /* Synchronos — cadran original « Désert de nuit » (SVG) : laiton, ciel étoilé, dunes, sablier.
-   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule
+   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule | lagon | corail | abysses | tortue
    clockHub(R, noLimit, p, noFaceUp) : médaillon central (dessiné au-dessus des séparateurs) */
 const FOREST = ['sapins', 'lac', 'sousbois', 'arbredor'];
 const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
+const SEA = ['lagon', 'corail', 'abysses', 'tortue'];
 const THEMES = {
+  lagon:   { brass: ['#f7e3b0', '#bd9048', '#ecd08a', '#70501f'], leather: ['#155a6b', '#06222c'], sky: ['#1aa6b7', '#127a98', '#0b4f75'] },
+  corail:  { brass: ['#ffe0c2', '#c98a55', '#f4c296', '#7b4a24'], leather: ['#1d4f6e', '#0a1f31'], sky: ['#1f8fa8', '#155f86', '#0c3a63'] },
+  abysses: { brass: ['#d8e8ff', '#6f8fbe', '#b7ccee', '#33486e'], leather: ['#101f45', '#040a1a'], sky: ['#0b2a55', '#071a3a', '#030a1c'] },
+  tortue:  { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#8a6414', '#3d2704'], sky: ['#0e6f86', '#0a4a6b', '#062a48'] },
   marais:    { brass: ['#f7dfa0', '#b8863a', '#e8c675', '#6e4a1c'], leather: ['#1d4a48', '#0a201f'], sky: ['#0b2f3c', '#17585c', '#2d7b66'] },
   nenuphars: { brass: ['#ffe7ae', '#c48d37', '#f2cd78', '#7a501a'], leather: ['#24504a', '#0d2421'], sky: ['#0d3a52', '#1f6c74', '#4b9a78'] },
   roseaux:   { brass: ['#fbdc92', '#a9752a', '#e0b45c', '#5e3b10'], leather: ['#3a4a2a', '#161e0e'], sky: ['#10302a', '#2c5c3c', '#6f8a3a'] },
@@ -34,7 +39,7 @@ function clockArt(R, theme = 'nuit', p = '') {
     <filter id="${p}cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter></defs>`;
   // boîtier : laiton, couronne de cuir, graduations et rivets
   s += circle(0.985, `fill="url(#${p}brass)" filter="url(#${p}cs)"`);
-  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule') for (let i = 0; i < 24; i++) {
+  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue') for (let i = 0; i < 24; i++) {
     const [x1, y1] = pt(R * 0.97, i * 15 - 4), [x2, y2] = pt(R * 1.07, i * 15), [x3, y3] = pt(R * 0.97, i * 15 + 4);
     s += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}Z" fill="url(#${p}brass)"/>`;
   }
@@ -72,7 +77,8 @@ function clockArt(R, theme = 'nuit', p = '') {
     for (let i = 0; i < 90; i++) s += `<circle cx="${f(R * 0.3 + ((i * 97) % 140) * R * 0.01)}" cy="${f(R * 0.28 + ((i * 53) % 90) * R * 0.01)}" r="${i % 8 ? 0.9 : 2}" fill="#fff4c2" opacity="${(0.4 + (i % 5) * 0.14).toFixed(2)}"/>`;
     s += `<path d="M${X(-0.34)} ${Y(-0.56)}H${X(0.34)}C${X(0.34)} ${Y(-0.24)} ${X(0.05)} ${Y(-0.12)} ${X(0.05)} ${Y(0)}S${X(0.34)} ${Y(0.24)} ${X(0.34)} ${Y(0.56)}H${X(-0.34)}C${X(-0.34)} ${Y(0.24)} ${X(-0.05)} ${Y(0.12)} ${X(-0.05)} ${Y(0)}S${X(-0.34)} ${Y(-0.24)} ${X(-0.34)} ${Y(-0.56)}Z" fill="#fff0b0" fill-opacity=".22" stroke="#fff0b0" stroke-width="${f(Math.max(1.5, R * 0.022))}" stroke-linejoin="round"/>`;
   }
-  if (MARSH.includes(theme)) s += marshArt(R, theme);
+  if (SEA.includes(theme)) s += seaArt(R, theme);
+  else if (MARSH.includes(theme)) s += marshArt(R, theme);
   else if (!FOREST.includes(theme)) {
   s += `<path d="M${X(-0.8)} ${Y(0.24)} Q${X(-0.35)} ${Y(-0.02)} ${X(0.08)} ${Y(0.22)} T${X(0.8)} ${Y(0.14)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneFar)"/>`;
   s += `<path d="M${X(-0.8)} ${Y(0.46)} Q${X(-0.2)} ${Y(0.44)} ${X(0.2)} ${Y(0.3)} Q${X(0.5)} ${Y(0.2)} ${X(0.8)} ${Y(0.42)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneMid)"/>`;
@@ -111,6 +117,55 @@ function clockArt(R, theme = 'nuit', p = '') {
   s += `</g>`;
   s += circle(0.73, `fill="none" stroke="#3a2710" stroke-width="${f(Math.max(1.5, R * 0.014))}"`);
   return s;
+}
+
+/* La mer vue d'en haut (dessin original). Dessin en unités de rayon, centre en (0,0). */
+function seaArt(R, theme) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const at = (r, d) => [+(r * Math.sin(rad(d))).toFixed(3), +(-r * Math.cos(rad(d))).toFixed(3)];
+  const put = (r, d, a, body, size = 1) => { const [x, y] = at(r, d); return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${size})">${body}</g>`; };
+  const dot = (r, d, size, c, o = 1) => put(r, d, 0, `<circle r="${size}" fill="${c}" opacity="${o}"/>`);
+  const fish = (r, d, size, c) => put(r, d, d + 90, `<path d="M-.1 0Q0-.07 .1 0Q0 .07-.1 0ZM-.08 0L-.17-.06V.06Z" fill="${c}"/><circle cx=".055" cy="-.012" r=".012" fill="#08202e"/>`, size);
+  const star = (r, d, size, c) => {
+    let p = '';
+    for (let k = 0; k < 10; k++) { const [x, y] = at(k % 2 ? 0.04 : 0.11, k * 36); p += `${k ? 'L' : 'M'}${x} ${y}`; }
+    return put(r, d, d, `<path d="${p}Z" fill="${c}" stroke="${c}" stroke-width=".025" stroke-linejoin="round"/><circle r=".015" fill="#fff0d0"/>`, size);
+  };
+  const shell = (r, d, size) => {
+    let ribs = '';
+    for (let k = -50; k <= 50; k += 25) { const [x, y] = at(0.11, k); ribs += `<path d="M0 .03L${x} ${y}" stroke="#b9765a" stroke-width=".009"/>`; }
+    return put(r, d, d, `<path d="M0 .04L-.1-.04Q-.08-.13 0-.12Q.08-.13 .1-.04Z" fill="#f6d9c0"/>${ribs}`, size);
+  };
+  const coral = (r, d, size, c) => put(r, d, d + 180, `<path d="M0 0V-.22M0-.08L-.08-.16V-.22M0-.12L.08-.2V-.27M-.08-.16L-.13-.18M.08-.2L.12-.2" fill="none" stroke="${c}" stroke-width=".032" stroke-linecap="round" stroke-linejoin="round"/>`, size);
+  const weed = (r, d, len, c) => put(r, d, d + 180, `<path d="M0 0Q.08 ${-len * 0.3} 0 ${-len * 0.55}T0 ${-len}" fill="none" stroke="${c}" stroke-width=".026" stroke-linecap="round"/>`);
+  let waves = '';
+  for (let i = 1; i <= 6; i++) waves += `<circle r="${0.1 + i * 0.11}" fill="none" stroke="#c8f4ff" stroke-opacity=".14" stroke-width=".011" stroke-dasharray=".11 .05"/>`;
+  let s = waves;
+  for (let i = 0; i < 30; i++) s += dot(0.14 + ((i * 41) % 58) / 100, i * 137, i % 6 ? 0.006 : 0.014, '#dff8ff', 0.4);
+  if (theme === 'lagon') {                  // eau claire, sable, étoile de mer
+    s += put(0.62, 210, 0, '<ellipse rx=".3" ry=".17" fill="#e5cf93" opacity=".85"/>') + put(0.64, 40, 40, '<ellipse rx=".22" ry=".13" fill="#e5cf93" opacity=".7"/>');
+    for (let i = 0; i < 5; i++) s += fish(0.42, 285 + i * 17, 0.85 - (i % 2) * 0.2, '#ffd166');
+    s += star(0.52, 205, 1.2, '#ff8a5c') + shell(0.55, 160, 1) + shell(0.52, 40, 0.8) + weed(0.74, 110, 0.32, '#3fae86') + weed(0.74, 122, 0.24, '#2f8f74') + fish(0.45, 80, 1.1, '#f6f2e0');
+  } else if (theme === 'corail') {          // barrière de corail
+    const tones = ['#ff7f73', '#ffb35c', '#e86fa0', '#f6d365'];
+    for (let i = 0; i < 14; i++) if (i < 10 || i % 2) s += coral(0.73, i * 26 + 8, 0.8 + (i % 3) * 0.28, tones[i % 4]);
+    s += fish(0.4, 30, 1, '#ffd166') + fish(0.38, 55, 0.8, '#ffd166') + fish(0.42, 215, 1.15, '#ff9f68') + star(0.45, 310, 0.8, '#ff8a5c') + shell(0.42, 140, 1);
+  } else if (theme === 'abysses') {         // profondeurs : méduses lumineuses
+    const jelly = (r, d, size) => put(r, d, 0, '<circle r=".17" fill="#8fd8ff" opacity=".13"/><path d="M-.11 0Q-.11-.13 0-.13T.11 0Q.055.035 0 0Q-.055.035-.11 0Z" fill="#b9a6ff" fill-opacity=".8"/><path d="M-.07.02Q-.11.1-.06.18M0 .02Q.04.11-.01.22M.07.02Q.11.1.06.17" fill="none" stroke="#cbb9ff" stroke-width=".012" stroke-linecap="round"/>', size);
+    s += jelly(0.46, 320, 1.15) + jelly(0.48, 75, 0.85) + jelly(0.44, 190, 1) + jelly(0.3, 30, 0.5);
+    for (let i = 0; i < 18; i++) s += dot(0.3 + ((i * 29) % 44) / 100, i * 83, 0.011, '#7ff7e0', 0.8);
+    s += weed(0.76, 232, 0.34, '#1d5a6a') + weed(0.76, 244, 0.25, '#1d5a6a') + weed(0.76, 128, 0.3, '#1d5a6a') + fish(0.56, 260, 0.9, '#5f86c9');
+  } else {                                  // boss : la tortue d'or
+    for (let i = 0; i < 8; i++) s += fish(0.57, i * 45 + 10, 0.8, '#ffe27a') + dot(0.48, i * 45 + 32, 0.018, '#fff3b8', 0.8);
+    const fin = (sx, y, a, len) => `<g transform="scale(${sx} 1)"><ellipse cx="${0.13 + len * 0.7}" cy="${y}" rx="${len}" ry="${len * 0.36}" transform="rotate(${a} .13 ${y})" fill="#d9a62e" stroke="#fff0b0" stroke-width=".012"/></g>`;
+    let plates = '<path d="M0-.17L.1-.08V.07L0 .16L-.1.07V-.08Z" fill="none" stroke="#fff0b0" stroke-width=".014"/>';
+    [[0, -0.17], [0.1, -0.08], [0.1, 0.07], [0, 0.16], [-0.1, 0.07], [-0.1, -0.08]].forEach(([x, y]) => { plates += `<path d="M${x} ${y}L${+(x * 1.75).toFixed(3)} ${+(y * 1.5).toFixed(3)}" stroke="#fff0b0" stroke-width=".014"/>`; });
+    const turtle = [1, -1].map((k) => fin(k, -0.14, -30, 0.19) + fin(k, 0.17, 42, 0.11)).join('')
+      + '<ellipse cy="-.33" rx=".08" ry=".1" fill="#e8b93e" stroke="#fff0b0" stroke-width=".012"/><circle cx="-.035" cy="-.355" r=".014" fill="#3a2704"/><circle cx=".035" cy="-.355" r=".014" fill="#3a2704"/><path d="M-.03.27L0 .36L.03.27Z" fill="#d9a62e"/>'
+      + '<ellipse rx=".2" ry=".26" fill="#a9751a" stroke="#ffe27a" stroke-width=".025"/>' + plates;
+    s += `<g transform="scale(1.3)">${turtle}</g>`;
+  }
+  return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
 }
 
 /* Marais vus d'en haut (dessin original) : sans haut ni bas, pour que le plateau puisse tourner. */
