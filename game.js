@@ -569,7 +569,7 @@ function renderPanel() {
     if (online) h += `<div><h3>Tes cartes</h3>${faces(state.me)}</div>`;
     else h += `<div><div class="field"><span>Voir la main de</span><span class="seg">${state.players.map((_, i) => `<button data-a="peekhand" data-v="${i}" class="${state.peekHand === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>${myIdx != null ? faces(myIdx) : '<p class="dim">Touche un joueur pour afficher sa main (retouche pour la masquer).</p>'}</div>`;
     h += `<div><h3>Cartes de chacun (dos)</h3>${handsOverview()}</div>
-      ${usesReserve(state.nPlayers, state.level) ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
+      ${state.nPlayers === 2 ? '<p class="note">À 2 joueurs : lot de 4 cartes + réserve de 2 (translucide), ajoutée dès que tu as posé ta 2e carte.</p>' : ''}`;
     if (online) h += `<p class="note">Le premier qui clique devient le premier joueur, et la pose commence aussitôt.</p><button class="btn" data-a="claim">Je commence !</button>`;
     else h += `<div class="field"><span>Qui joue la 1<sup>re</sup> carte ?</span><span class="seg">${state.players.map((_, i) => `<button data-a="starter" data-v="${i}" class="${state.starter === i ? 'on' : ''}">J${i + 1}</button>`).join('')}</span></div>
       <button class="btn" data-a="toPose">Nous avons regardé nos cartes → Pose</button>`;
@@ -644,7 +644,7 @@ function resetBoard() {
 }
 
 function newLocalGame() {
-  const dealt = deal(state.nPlayers, state.level);
+  const dealt = deal(state.nPlayers);
   state.players = dealt.map((d) => ({ ...d, played: 0 }));
   state.cards = {}; dealt.forEach((d) => [...d.hand, ...d.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = []; resetBoard();
