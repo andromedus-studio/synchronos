@@ -19,7 +19,7 @@ const Bgm = (() => {
   function player(name) {
     if (!players[name]) {
       const p = { el: new Audio(), level: 0, missing: false };
-      p.el.preload = 'none'; p.el.loop = true; p.el.volume = 0;
+      p.el.preload = 'auto'; p.el.loop = true; p.el.volume = 0;
       p.el.addEventListener('error', () => { p.missing = true; });
       p.el.src = encodeURI(FILES[name]);
       players[name] = p;
@@ -40,7 +40,8 @@ const Bgm = (() => {
 
   let duckNow = 1;
   function tick() {
-    if (!gesture || !on.all || document.hidden) { Object.values(players).forEach((p) => p.el.pause()); return; }
+    if (!on.all || document.hidden) { Object.values(players).forEach((p) => p.el.pause()); return; }
+    if (!gesture) return;                       // ne pas couper l'essai de lecture en cours à l'ouverture
     const { name, duck } = current();
     if (name !== scene) {                       // nouvelle épreuve : le morceau repart du début
       const p = players[name];
@@ -65,10 +66,18 @@ const Bgm = (() => {
   ['pointerup', 'click', 'keydown'].forEach((e) => document.addEventListener(e, () => { gesture = true; tick(); }, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', tick);
 
-  // essai dès l'ouverture : accepté par la plupart des applications installées, sinon au premier toucher
-  if (on.all && on.music) player('theme').el.play()?.then(() => { gesture = true; tick(); }).catch(() => {});
+  /* Lance le thème. Répond false si le navigateur exige d'abord un toucher. */
+  function start() {
+    if (!on.all || !on.music) return Promise.resolve(true);
+    const playing = player('theme').el.play();
+    if (!playing) return Promise.resolve(true);
+    const result = playing.then(() => { gesture = true; tick(); return true; }, (e) => e.name !== 'NotAllowedError');
+    // toujours en chargement au bout d'1,5 s : le son est autorisé, il arrivera tout seul
+    return Promise.race([result, new Promise((ok) => setTimeout(() => ok(true), 1500))]);
+  }
 
   return {
+    start,
     isOn: (k) => on[k],
     set(k, v) { on[k] = v; gesture = true; write(k, v ? '1' : '0'); tick(); },
     volume: () => volume,
