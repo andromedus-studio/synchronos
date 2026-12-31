@@ -6,7 +6,7 @@ const Online = (() => {
   const KEY = 'synchronos:pseudo';
   let pseudo = ''; try { pseudo = localStorage.getItem(KEY) || ''; } catch { /* stockage indisponible */ }
   let code = null, unsubLob = null, unsubList = null, flash = '';
-  const form = { name: '', max: 4, start: null };
+  const form = { name: '', max: 4, start: null, ren: false };
 
   const setView = (v) => { const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
@@ -22,7 +22,7 @@ const Online = (() => {
   const levelChips = (ids) => CHAPTERS.map((ch) => {
     const mine = arr(ids).filter((id) => ch.clocks.includes(id));
     if (!mine.length) return '';
-    return `<div class="chipRow"><span>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</span><span class="chips">${mine.map((id) => {
+    return `<div class="chipRow"><span>${chapterTitle(ch)}</span><span class="chips">${mine.map((id) => {
       const boss = levelById(id).boss;
       return `<i class="chip ${boss ? 'boss' : ''}">${ch.clocks.indexOf(id) + 1}${boss ? ' Boss' : ''}</i>`;
     }).join('')}</span></div>`;
@@ -91,13 +91,13 @@ const Online = (() => {
     return CHAPTERS.filter((ch) => !pick || ch.clocks.some((id) => LEVELS.some((l) => l.id === id))).map((ch) => {
       const n = ch.clocks.filter((id) => Progress.isDone(id)).length;
       return `<section class="chapter ${n === 4 ? 'full' : ''}">
-        <div class="chHead"><b>Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}</b><span class="dim">${n}/4</span></div>
+        <div class="chHead"><b>${chapterTitle(ch)}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
           const lv = LEVELS.find((l) => l.id === id), ok = Progress.isDone(id);
           const ready = !!lv && (!pick || Progress.isUnlocked(id)), sel = pick && form.start === id, p = `${pick ? 's' : 't'}${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
           const text = !lv ? 'À venir' : !ready ? '🔒' : ok ? '✓ Réussie' : pick && id === here ? 'Tu en es là' : lv.boss ? 'Boss' : 'Jouer';
-          return `<button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="Chapitre ${ch.roman}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}">
+          return `<button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="${chapterTitle(ch)}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}">
             ${art}<span class="num">${i + 1}</span><small>${text}</small></button>`;
         }).join('')}</div></section>`;
     }).join('');
@@ -162,16 +162,18 @@ const Online = (() => {
       </div>
       <h3 class="pickTitle">Choisis l’horloge de départ</h3>
       <div class="list">${chaptersHtml(true)}</div>
+      ${levelById(form.start).ext ? '' : `<div class="box"><div class="field"><span>Jeton Renaissance <small class="dim">(Mirage)</small></span><label class="toggle"><input type="checkbox" id="ren" aria-label="Jeton Renaissance" ${form.ren && Progress.renaissance() ? 'checked' : ''} ${Progress.renaissance() ? '' : 'disabled'}><i></i></label></div>
+        <p class="note">${Progress.renaissance() ? 'Ajoute l’Oiseau de Sable aux horloges de cette partie.' : 'Se débloque après avoir tenté les 4 horloges Mirage.'}</p></div>`}
       <div class="openBar"><button class="btn" data-n="open">Ouvrir le salon · ${esc(levelById(form.start).title)}</button></div>`, 'create');
   }
 
   async function openLobby() {
     // départ choisi, puis les horloges suivantes dans l'ordre
-    const all = LEVELS.map((l) => l.id), levels = all.slice(Math.max(0, all.indexOf(form.start)));
+    const ext = !!levelById(form.start).ext, all = LEVELS.filter((l) => !!l.ext === ext).map((l) => l.id), levels = all.slice(Math.max(0, all.indexOf(form.start)));
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
     await db.set(`${BASE}/${c}`, {
-      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, status: 'waiting', createdAt: now, updatedAt: now },
+      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, ren: !ext && form.ren && Progress.renaissance() ? 1 : 0, status: 'waiting', createdAt: now, updatedAt: now },
       players: { [uid]: { name: pseudo, joinedAt: now } },
     });
     db.onDisconnectRemove(`${BASE}/${c}`);
@@ -236,6 +238,7 @@ const Online = (() => {
       <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
+        ${m.ren ? '<p class="hint forced">Jeton Renaissance : l’Oiseau de Sable est de la partie.</p>' : ''}
         <div><h3>Horloge de départ</h3>${levelChips(arr(m.levels).slice(0, 1))}<p class="dim" style="font-size:12px;margin:2px 0 0">Puis les suivantes, à chaque réussite.</p></div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
@@ -251,7 +254,7 @@ const Online = (() => {
     const lob = state.net.lob, order = sortedPlayers(lob.players).map((p) => p.uid);
     if (order.length < 2) return;
     const base = `${BASE}/${code}`;
-    await db.update(base, { game: newGameNode(order, arr(lob.meta.levels)[0], 1, 0), 'meta/status': 'playing', 'meta/updatedAt': Net.now() });
+    await db.update(base, { game: newGameNode(order, arr(lob.meta.levels)[0], 1, 0, 0, lob.meta.ren), 'meta/status': 'playing', 'meta/updatedAt': Net.now() });
   }
 
   /* ---------- Actions de jeu (transactions sur le nœud « game ») ---------- */
@@ -270,10 +273,10 @@ const Online = (() => {
       const hand = arr((g.hands || {})[uid]);
       if (!hand.includes(cardId) || !(q >= 0 && q < QUARTERS)) return undefined;
       const order = arr(g.order);
-      const lv = turned(levelById(g.levelId), g.rot || 0);
+      const lv = turned(levelOf(g.levelId, g.ren), g.rot || 0);
       if (!canPlay(lv, hand.map(cardFromId), cardId)) return undefined;
       if (!canPlaceOn(lv, lv.needle, arr(g.placements).length, cardFromId(cardId).value, q)) return undefined;
-      if (lv.noFaceUp) faceUp = false;
+      if (!canFaceUp(lv, lv.needle, arr(g.placements).map((p) => ({ quarter: p.q, order: p.o })))) faceUp = false;
       if (faceUp && (g.faceUsed || 0) >= order.length + (g.bonus || 0)) faceUp = false;
       g.hands = g.hands || {}; g.reserve = g.reserve || {}; g.played = g.played || {};
       g.hands[uid] = hand.filter((id) => id !== cardId);
@@ -304,8 +307,8 @@ const Online = (() => {
 
   async function retry(nextLevel) {
     const N = state.net, g = N.lob.game, lv = arr(N.lob.meta.levels);
-    const node = nextLevel ? newGameNode(arr(g.order), lv[N.levelIdx + 1], 1, 0)
-      : newGameNode(arr(g.order), g.levelId, (g.attempt || 1) + 1, g.success ? 0 : g.bonus || 0, g.rot || 0);
+    const node = nextLevel ? newGameNode(arr(g.order), lv[N.levelIdx + 1], 1, 0, 0, g.ren)
+      : newGameNode(arr(g.order), g.levelId, (g.attempt || 1) + 1, g.success ? 0 : g.bonus || 0, g.rot || 0, g.ren);
     await db.set(gamePath(), node);
   }
 
@@ -346,6 +349,7 @@ const Online = (() => {
       screens.querySelectorAll('[data-n=create],[data-n=browse]').forEach((x) => (x.disabled = pseudo.length < 2));
     }
     if (e.target.id === 'rname') form.name = e.target.value;
+    if (e.target.id === 'ren') form.ren = e.target.checked;
   });
   function sendChat(text) {
     if (!code) return;

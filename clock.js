@@ -4,7 +4,12 @@
 const FOREST = ['sapins', 'lac', 'sousbois', 'arbredor'];
 const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
 const SEA = ['lagon', 'corail', 'abysses', 'tortue'];
+const DESERT = ['tourbillon', 'perles', 'vitraux', 'oiseaudor'];
 const THEMES = {
+  tourbillon: { brass: ['#ffeec2', '#c79a55', '#f1d59a', '#76521f'], leather: ['#d8e4ea', '#8fa7b8'], sky: ['#1b2a55', '#3b2a4f', '#8a4634'] },
+  perles:     { brass: ['#ffeec2', '#c79a55', '#f1d59a', '#76521f'], leather: ['#dfe8ec', '#93aaba'], sky: ['#24305c', '#8a4f42', '#d39a6c'] },
+  vitraux:    { brass: ['#ffe4c2', '#c28a55', '#f0c596', '#75481f'], leather: ['#dbe6ea', '#8ea5b5'], sky: ['#4a3a5e', '#b0765a', '#e8b98a'] },
+  oiseaudor:  { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#9a8a3a', '#4d430f'], sky: ['#a8684a', '#d99b6b', '#f3cd9a'] },
   lagon:   { brass: ['#f7e3b0', '#bd9048', '#ecd08a', '#70501f'], leather: ['#155a6b', '#06222c'], sky: ['#1aa6b7', '#127a98', '#0b4f75'] },
   corail:  { brass: ['#ffe0c2', '#c98a55', '#f4c296', '#7b4a24'], leather: ['#1d4f6e', '#0a1f31'], sky: ['#1f8fa8', '#155f86', '#0c3a63'] },
   abysses: { brass: ['#d8e8ff', '#6f8fbe', '#b7ccee', '#33486e'], leather: ['#101f45', '#040a1a'], sky: ['#0b2a55', '#071a3a', '#030a1c'] },
@@ -39,7 +44,7 @@ function clockArt(R, theme = 'nuit', p = '') {
     <filter id="${p}cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter></defs>`;
   // boîtier : laiton, couronne de cuir, graduations et rivets
   s += circle(0.985, `fill="url(#${p}brass)" filter="url(#${p}cs)"`);
-  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue') for (let i = 0; i < 24; i++) {
+  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue' || theme === 'oiseaudor') for (let i = 0; i < 24; i++) {
     const [x1, y1] = pt(R * 0.97, i * 15 - 4), [x2, y2] = pt(R * 1.07, i * 15), [x3, y3] = pt(R * 0.97, i * 15 + 4);
     s += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}Z" fill="url(#${p}brass)"/>`;
   }
@@ -77,7 +82,8 @@ function clockArt(R, theme = 'nuit', p = '') {
     for (let i = 0; i < 90; i++) s += `<circle cx="${f(R * 0.3 + ((i * 97) % 140) * R * 0.01)}" cy="${f(R * 0.28 + ((i * 53) % 90) * R * 0.01)}" r="${i % 8 ? 0.9 : 2}" fill="#fff4c2" opacity="${(0.4 + (i % 5) * 0.14).toFixed(2)}"/>`;
     s += `<path d="M${X(-0.34)} ${Y(-0.56)}H${X(0.34)}C${X(0.34)} ${Y(-0.24)} ${X(0.05)} ${Y(-0.12)} ${X(0.05)} ${Y(0)}S${X(0.34)} ${Y(0.24)} ${X(0.34)} ${Y(0.56)}H${X(-0.34)}C${X(-0.34)} ${Y(0.24)} ${X(-0.05)} ${Y(0.12)} ${X(-0.05)} ${Y(0)}S${X(-0.34)} ${Y(-0.24)} ${X(-0.34)} ${Y(-0.56)}Z" fill="#fff0b0" fill-opacity=".22" stroke="#fff0b0" stroke-width="${f(Math.max(1.5, R * 0.022))}" stroke-linejoin="round"/>`;
   }
-  if (SEA.includes(theme)) s += seaArt(R, theme);
+  if (DESERT.includes(theme)) s += desertArt(R, theme);
+  else if (SEA.includes(theme)) s += seaArt(R, theme);
   else if (MARSH.includes(theme)) s += marshArt(R, theme);
   else if (!FOREST.includes(theme)) {
   s += `<path d="M${X(-0.8)} ${Y(0.24)} Q${X(-0.35)} ${Y(-0.02)} ${X(0.08)} ${Y(0.22)} T${X(0.8)} ${Y(0.14)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneFar)"/>`;
@@ -117,6 +123,49 @@ function clockArt(R, theme = 'nuit', p = '') {
   s += `</g>`;
   s += circle(0.73, `fill="none" stroke="#3a2710" stroke-width="${f(Math.max(1.5, R * 0.014))}"`);
   return s;
+}
+
+/* Silhouette originale de l'Oiseau de Sable (ailes déployées, traîne de sable), en unités de dessin -20..20 */
+const BIRD_PATH = 'M0-15C2-13 3-10 2.5-7C7-12 13-13 19-10C14-9 13-6 15-4C11-4 9-2 10 1C6-1 4 0 3 3C5 8 4 12 0 17C-4 12-5 8-3 3C-4 0-6-1-10 1C-9-2-11-4-15-4C-13-6-14-9-19-10C-13-13-7-12-2.5-7C-3-10-2-13 0-15Z';
+const birdSvg = (step) => `<svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="19" fill="#5a2a12" opacity=".72" stroke="#ffd27a" stroke-width="1.6"/>
+  <path d="${BIRD_PATH}" transform="translate(0 -3) scale(.82)" fill="#ffc35c" stroke="#7a3d10" stroke-width="1"/>
+  <circle cy="11.5" r="7" fill="#2a1306" stroke="#ffd27a" stroke-width="1"/><text y="11.8" text-anchor="middle" dominant-baseline="central" fill="#fff" style="font:800 10px system-ui">${step}</text></svg>`;
+const tokenSvg = (night) => {
+  const teeth = `<circle r="17" fill="none" stroke="${night ? '#d9b45b' : '#8a5a08'}" stroke-width="5" stroke-dasharray="6 4.9"/><circle r="15.5" fill="${night ? '#1c2458' : '#e8bd52'}" stroke="${night ? '#d9b45b' : '#8a5a08'}" stroke-width="2"/>`;
+  return `<svg viewBox="-22 -22 44 44" aria-hidden="true">${teeth}` + (night
+    ? '<path d="M3-10A10.5 10.5 0 1 0 3 10A8 8 0 1 1 3-10Z" fill="#dfe6ff"/><path d="M5-2l5 5m0-5l-5 5" stroke="#ff7a6a" stroke-width="2.2" stroke-linecap="round"/>'
+    : '<circle r="5.5" fill="#fff6c9"/><path d="M0-12V-8M0 8V12M-12 0H-8M8 0H12M-8.5-8.5L-6-6M6 6L8.5 8.5M-8.5 8.5L-6 6M6-6L8.5-8.5" stroke="#fff6c9" stroke-width="2" stroke-linecap="round"/>') + '</svg>';
+};
+
+/* Désert céleste (dessin original) : spirales de sable, étoiles, perles et rosaces. Unités de rayon, centre en (0,0). */
+function desertArt(R, theme) {
+  const rad = (d) => (d * Math.PI) / 180, n = (v) => +v.toFixed(3);
+  const at = (r, d) => [n(r * Math.sin(rad(d))), n(-r * Math.cos(rad(d)))];
+  const spiral = (from, turnDeg, r0, r1, w, c, o) => {
+    let p = '';
+    for (let k = 0; k <= 24; k++) { const t = k / 24, [x, y] = at(r0 + (r1 - r0) * t, from + turnDeg * t); p += `${k ? 'L' : 'M'}${x} ${y}`; }
+    return `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${o}"/>`;
+  };
+  const pearl = (r, d, s) => { const [x, y] = at(r, d); return `<circle cx="${x}" cy="${y}" r="${s}" fill="#c98a4b" stroke="#ffe7b8" stroke-width=".012"/><circle cx="${n(x - s * 0.3)}" cy="${n(y - s * 0.3)}" r="${n(s * 0.3)}" fill="#fff4dc"/>`; };
+  const rose = (r, d, s) => {
+    const [x, y] = at(r, d);
+    let p = `<circle r="${s}" fill="#dceff2" stroke="#8a4a2a" stroke-width=".025"/>`;
+    for (let k = 0; k < 8; k++) { const [a, b] = at(s * 0.9, k * 45), [c, e] = at(s * 0.55, k * 45 + 22); p += `<path d="M0 0Q${c} ${e} ${a} ${b}" fill="none" stroke="#4f8fa0" stroke-width=".013"/>`; }
+    return `<g transform="translate(${x} ${y})">${p}<circle r="${n(s * 0.18)}" fill="#c98a4b"/></g>`;
+  };
+  const gold = theme === 'oiseaudor';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += spiral(i * 72, gold ? -230 : 230, 0.12, 0.78, 0.09 - i * 0.008, i % 2 ? '#e9b07a' : '#f6d3a4', theme === 'tourbillon' ? 0.42 + (i % 2) * 0.2 : 0.3);
+  for (let i = 0; i < 46; i++) { const [x, y] = at(0.14 + ((i * 41) % 60) / 100, i * 137); s += `<circle cx="${x}" cy="${y}" r="${i % 8 ? 0.006 : 0.015}" fill="#fff3d6" opacity=".7"/>`; }
+  if (theme === 'tourbillon') s += spiral(200, 300, 0.1, 0.7, 0.025, '#b5563a', 0.9) + pearl(0.6, 110, 0.035) + rose(0.55, 165, 0.085);
+  else if (theme === 'perles') { [30, 100, 150, 195, 250, 320].forEach((d, i) => (s += pearl(0.42 + (i % 3) * 0.1, d, 0.03 + (i % 2) * 0.022))); s += spiral(20, 150, 0.45, 0.6, 0.014, '#ffe0a0', 1) + rose(0.56, 260, 0.1) + rose(0.55, 112, 0.075); }
+  else if (theme === 'vitraux') { s += rose(0.45, 290, 0.14) + rose(0.56, 250, 0.11) + rose(0.56, 115, 0.11) + rose(0.55, 335, 0.075) + rose(0.6, 215, 0.06); [45, 160, 200, 320].forEach((d) => (s += pearl(0.45, d, 0.035))); }
+  else {
+    for (let i = 0; i < 24; i++) { const [a, b] = at(0.56, i * 15), [c, e] = at(i % 2 ? 0.66 : 0.72, i * 15); s += `<path d="M${a} ${b}L${c} ${e}" stroke="#ffe27a" stroke-width=".016" stroke-linecap="round"/>`; }
+    s += rose(0.5, 300, 0.11) + rose(0.54, 120, 0.09) + pearl(0.48, 45, 0.05) + pearl(0.46, 210, 0.04)
+      + `<g transform="translate(0 .38) scale(.021)"><path d="${BIRD_PATH}" fill="#ffd45a" stroke="#8a4a08" stroke-width=".8"/></g>`;
+  }
+  return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
 }
 
 /* La mer vue d'en haut (dessin original). Dessin en unités de rayon, centre en (0,0). */

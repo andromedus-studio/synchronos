@@ -7,6 +7,9 @@ const CHAPTERS = Array.from({ length: 10 }, (_, i) => ({
   name: ['Éveil', 'Interdit', 'Démesure', 'Tumulte'][i] || '',          // compléter les noms au fil des chapitres
   clocks: [1, 2, 3, 4].map((c) => `${i + 1}-${c}`),
 }));
+/* extension : affichée après le chapitre IV, débloquée à part du jeu de base */
+CHAPTERS.splice(4, 0, { ext: true, roman: 'Mirage', name: '', clocks: [1, 2, 3, 4].map((c) => `M-${c}`) });
+const chapterTitle = (ch) => (ch.ext ? `Extension ${ch.roman}` : `Chapitre ${ch.roman}${ch.name ? ' · ' + ch.name : ''}`);
 
 const Progress = (() => {
   const GUEST = 'synchronos:progress';
@@ -67,11 +70,14 @@ const Progress = (() => {
     isDone: (id) => !!done[id],
     /* jouable : déjà réussie (même chez un ami), la première, ou celle qui suit une réussite */
     isUnlocked(id) {
-      const all = CHAPTERS.flatMap((c) => c.clocks), i = all.indexOf(id);
+      const ext = id.startsWith('M-'), all = CHAPTERS.filter((c) => !!c.ext === ext).flatMap((c) => c.clocks), i = all.indexOf(id);
       return !!done[id] || i === 0 || (i > 0 && !!done[all[i - 1]]);
     },
     count: () => CHAPTERS.reduce((s, c) => s + c.clocks.filter((id) => done[id]).length, 0),
     total: CHAPTERS.length * 4,
+    /* jeton Renaissance : après avoir tenté les 4 horloges Mirage (gagnées ou non), sur cet appareil */
+    renaissance: () => CHAPTERS.find((c) => c.ext).clocks.every((id) => done[id] || read('synchronos:tried')[id]),
+    tried(id) { if (id.startsWith('M-')) write('synchronos:tried', { ...read('synchronos:tried'), [id]: 1 }); },
     onChange(f) { subs.add(f); },
     complete(id) {
       if (done[id]) return;

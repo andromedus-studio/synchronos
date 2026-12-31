@@ -54,7 +54,8 @@ const Book = (() => {
     s += `<path d="M${R} 24L${R + 6} ${R - 14}H${R - 6}Z" fill="#f7dfa0" stroke="#3a2710"/>`;
     for (let i = 0; i < 6; i++) {
       const [x, y] = at(126, i * 60 + 30), rules = level ? level.quarters[i].rules : [];
-      const text = rules.length ? rules.map(ruleLabel).join(' ') : String(i + 1), w = rules.length ? 18 + text.length * 10 : 30;
+      const move = level && level.quarters[i].move;
+      const text = move ? moveLabel(move) : rules.length ? rules.map(ruleLabel).join(' ') : String(i + 1), w = rules.length || move ? 18 + text.length * 10 : 30;
       s += `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="15" fill="#070e1e" stroke="#d9b45b" stroke-width="1.5"/>
         <text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="#f3dc9a" font="700 16px system-ui" style="font:700 16px system-ui">${text}</text>`;
     }
@@ -157,11 +158,32 @@ const Book = (() => {
       <p>Les cartes restent dans l’ordre de la donne : joue toujours celle de gauche.</p>
       <p class="dim">À 2 joueurs, l’ordre porte sur les cartes que tu as en main, réserve comprise une fois arrivée.</p>`],
 
+    ['Mirage : l’Oiseau de Sable', () => `
+      <p>L’extension ajoute un oiseau posé sur le cadran. Il avance quand on pose des cartes, et il surveille l’aiguille.</p>
+      <div class="bkBird">${birdSvg(1)}</div>
+      <ul><li>Une carte jouée <b>devant lui</b> : il avance de 1 dans le sens horaire.</li>
+      <li><span class="bkBadge move cw">↻ 1</span> carte jouée ici : sens horaire.</li>
+      <li><span class="bkBadge move ccw">↺ 5</span> carte jouée ici : sens antihoraire.</li>
+      <li>S’il est sur ce quartier, les deux s’additionnent : ↺ 5 + ↻ 1 = <b>↺ 4</b>.</li></ul>
+      ${miniClock('perles', 'bk4-', levelById('M-2'))}
+      <p><b>✕</b> : il ne doit <b>jamais</b> franchir l’aiguille (horloges 1 à 3).</p>
+      <p><b>⏱</b> : il la franchit avec la <b>12e carte</b>, et pas avant (horloge 4).</p>
+      <p class="dim">Exemple : au n°6, avancer de 1 le fait passer au n°1 : il franchit l’aiguille.</p>`],
+
+    ['Jeton Renaissance', () => `
+      <p>Après avoir tenté les 4 horloges Mirage, ce jeton peut être ajouté à <b>n’importe quelle horloge du jeu de base</b>.</p>
+      <div class="bkCards"><figure class="bkBird">${tokenSvg(true)}</figure><span class="bkArrow">⇄</span><figure class="bkBird">${tokenSvg(false)}</figure></div>
+      <ul><li>L’Oiseau part du quartier n°1 et avance de <b>2</b>.</li>
+      <li>Il franchit l’aiguille avec la dernière carte, et pas avant.</li>
+      <li>Le jeton commence côté <b>Nuit</b> : aucune carte visible.</li>
+      <li>Chaque carte jouée devant l’Oiseau le <b>retourne</b>. Côté Jour, les cartes visibles sont permises.</li></ul>`],
+
     ['Les chapitres', () => `
       <div class="bkChaps">${[['I', 'Éveil', 'nuit', 'Les bases. Pas de plafond sur les 3 premières horloges.'], ['II', 'Interdit', 'sapins', 'Des cartes interdites, puis aucun indice.'],
         ['III', 'Démesure', 'marais', 'Le plateau tourne ; plus petites et plus grandes.'], ['IV', 'Tumulte', 'lagon', 'La règle du centre impose l’ordre.']]
         .map(([n, name, th, text], i) => `<div><svg viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, th, 'bkc' + i + '-')}</svg><p><b>${n} · ${name}</b><br>${text}</p></div>`).join('')}</div>
       <p>Chaque chapitre compte 4 horloges, la 4e est un <b>boss</b>.</p>
+      <p>L’extension <b>Mirage</b> a ses 4 horloges à part, jouables à tout moment.</p>
       <p>Les horloges se débloquent dans l’ordre, en <b>salon</b>. La partie locale sert à s’entraîner et ne compte pas.</p>`],
   ];
 

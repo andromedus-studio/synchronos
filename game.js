@@ -18,7 +18,7 @@ const state = {
   level: LEVELS[0],
   nPlayers: 2, cover: false, get rappel() { return this.players.length || this.nPlayers; }, bonus: 0, attempts: 0, offset: 30, needle: 0,
   players: [], placements: [], starter: 0, cur: 0, me: 0, cards: {},
-  rot: 0, turnDeg: 0,
+  rot: 0, turnDeg: 0, ren: false,
   selected: null, pending: null, pendingFace: false, glow: new Set(), peekHand: null, faceUsed: 0, lotB: false, handShown: true,
   revealed: new Set(), sums: Array(QUARTERS).fill(null), qstat: Array(QUARTERS).fill(null),
   active: null, needleAngle: 0, result: null, badQuarters: null, demo: false,
@@ -185,6 +185,45 @@ function showRulePopup(qi, rules) {
     <p class="dim">Rappel : les valeurs doivent croître (≥) dans le sens horaire, à partir de l’aiguille.</p><button class="btn" type="button">Compris</button></div>`;
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) Fade.close(d); });
   document.body.append(d); Fade.into(d, 220);
+}
+
+function showInfoPopup(title, chip, lines) {
+  document.getElementById('rulePop')?.remove();
+  const d = document.createElement('div'); d.id = 'rulePop';
+  d.innerHTML = `<div class="popBox" role="dialog" aria-modal="true"><h3>${title}</h3><div class="popChip">${chip}</div>${lines.map((t) => `<p>${t}</p>`).join('')}<button class="btn" type="button">Compris</button></div>`;
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.btn')) Fade.close(d); });
+  document.body.append(d); Fade.into(d, 220);
+}
+const birdPopup = (level) => showInfoPopup('L’Oiseau de Sable', BIRD_RULE[level.bird.mode].icon, [`${BIRD_RULE[level.bird.mode].text}.`,
+  `Quand une carte est jouée devant le quartier où il se trouve, il avance de ${level.bird.step} dans le sens horaire. Si ce quartier a aussi une flèche, les deux déplacements s’additionnent.`]);
+const renPopup = (night) => showInfoPopup('Jeton Renaissance', night ? '☾ Nuit' : '☀ Jour', [
+  night ? 'Côté Nuit : vous ne pouvez pas jouer de carte face visible.' : 'Côté Jour : les cartes face visible sont autorisées.',
+  `${BIRD_RULE.last.text}.`, 'Le jeton se retourne à chaque carte jouée devant le quartier de l’Oiseau.']);
+
+/* oiseau, symbole central et jeton, posés sur le plateau */
+function renderBird(g, lvl) {
+  let bird = stage.querySelector('.bird'), tok = stage.querySelector('.renToken');
+  if (!bird) {
+    bird = el('button', 'bird'); bird.type = 'button'; bird.setAttribute('aria-label', 'Oiseau de Sable'); stage.append(bird);
+    tok = el('button', 'renToken'); tok.type = 'button'; stage.append(tok);
+  }
+  const t = birdTrace(lvl, state.needle, state.phase === 'discussion' || state.phase === 'setup' ? [] : state.placements);
+  bird.hidden = !t; tok.hidden = !t || !lvl.renaissance;
+  if (!t) return;
+  const key = `${lvl.id}|${state.attempts}`;
+  if (bird.dataset.key !== key) { bird.dataset.key = key; bird.style.transition = 'none'; void bird.offsetWidth; requestAnimationFrame(() => (bird.style.transition = '')); }
+  const a = ang(state.needle) + t.total * 60, size = Math.max(34, g.S * 0.105), r = g.R * 0.54;
+  Object.assign(bird.style, { left: g.c + 'px', top: g.c + 'px', width: size + 'px', height: size + 'px',
+    transform: `translate(-50%,-50%) rotate(${a}deg) translateY(${-r}px) rotate(${-a}deg)` });
+  if (bird.dataset.step !== String(lvl.bird.step)) { bird.dataset.step = lvl.bird.step; bird.innerHTML = birdSvg(lvl.bird.step); }
+  bird.classList.toggle('lost', birdFailed(lvl, t));
+  bird.onclick = () => birdPopup(lvl);
+  const face = t.night ? 'night' : 'day';
+  if (tok.dataset.face !== face) {
+    if (tok.dataset.face) tok.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }, { transform: 'rotateY(0)' }], { duration: 450 });
+    tok.dataset.face = face; tok.className = 'renToken ' + face; tok.innerHTML = tokenSvg(t.night); tok.setAttribute('aria-label', `Jeton Renaissance, côté ${t.night ? 'Nuit' : 'Jour'}`);
+  }
+  tok.onclick = () => renPopup(t.night);
 }
 
 function showCenterPopup(order) {
@@ -457,26 +496,29 @@ function renderStage() {
   // règle du centre : pastille posée sur l'anneau de l'aiguille
   let mid = stage.querySelector('.centerRule');
   if (!mid) { mid = el('button', 'centerRule'); mid.type = 'button'; stage.append(mid); }
-  const order = ORDERS[lvl.order];
-  mid.hidden = !order;
-  if (order) {
-    mid.textContent = order.label; mid.title = order.text; mid.onclick = () => showCenterPopup(order);
+  const order = ORDERS[lvl.order], rule = lvl.bird && BIRD_RULE[lvl.bird.mode];
+  mid.hidden = !order && !rule;
+  if (order || rule) {
+    mid.textContent = order ? order.label : rule.icon; mid.title = order ? order.text : rule.text;
+    mid.onclick = () => (order ? showCenterPopup(order) : birdPopup(lvl));
     mid.style.left = g.c + 'px'; mid.style.top = g.c + 'px'; mid.style.fontSize = Math.max(11, Math.min(17, g.S * 0.034)) + 'px';
   }
 
   // défis : dans le cône du quartier, derrière les cartes ; la rotation suit un arc de cercle
   const rb = g.R + g.gap / 2;
   for (let p = 0; p < QUARTERS; p++) {
-    const badge = q[p].badge, pos = (p + state.rot) % QUARTERS, rules = lvl.quarters[pos].rules || [];
-    badge.hidden = !rules.length;
-    if (!rules.length) continue;
+    const badge = q[p].badge, pos = (p + state.rot) % QUARTERS, rules = lvl.quarters[pos].rules || [], move = lvl.quarters[pos].move;
+    badge.hidden = !rules.length && !move;
+    if (badge.hidden) continue;
     const qi = (state.needle + pos) % QUARTERS, a = ang(state.needle + p) + state.turnDeg;
-    badge.innerHTML = rules.map(ruleLabel).join(' · ');
-    badge.className = 'badge ' + (rules[0].color || ''); badge.title = 'Toucher pour voir l’explication'; badge.onclick = () => showRulePopup(qi, rules);
+    badge.innerHTML = move ? moveLabel(move) : rules.map(ruleLabel).join(' · ');
+    badge.className = 'badge ' + (move ? (move > 0 ? 'move cw' : 'move ccw') : rules[0].color || ''); badge.title = 'Toucher pour voir l’explication';
+    badge.onclick = move ? () => showInfoPopup(`Quartier n°${((qi - state.needle + QUARTERS) % QUARTERS) + 1}`, moveLabel(move), [`${describeMove(move)}.`]) : () => showRulePopup(qi, rules);
     badge.style.fontSize = Math.max(14, Math.min(18, g.S * 0.042)) + 'px';
     badge.style.left = g.c + 'px'; badge.style.top = g.c + 'px';
     badge.style.transform = `translate(-50%,-50%) rotate(${a}deg) translateY(${-rb}px) rotate(${-a}deg)`;
   }
+  renderBird(g, lvl);
   stage.classList.toggle('canPlace', canAct && !state.pending);
 }
 
@@ -491,9 +533,11 @@ function rulesBlock() {
   const lvl = state.level;
   const rows = lvl.quarters.map((qd, i) => (!qd.rules.length ? '' : `<li><span class="qn">${i + 1}</span>
     <span class="qt">${qd.rules.map((r) => `<span><b>${ruleLabel(r)}</b>${describeRule(r)}</span>`).join('')}</span></li>`)).join('');
+  const moves = lvl.quarters.map((qd, i) => (!qd.move ? '' : `<li><span class="qn">${i + 1}</span><span class="qt"><span><b>${moveLabel(qd.move)}</b>${describeMove(qd.move)}</span></span></li>`)).join('');
+  const bird = !lvl.bird ? '' : `<li><span class="qn mid">${BIRD_RULE[lvl.bird.mode].icon}</span><span class="qt"><span><b>Oiseau de Sable</b>${BIRD_RULE[lvl.bird.mode].text}. Il part du n°${lvl.bird.start + 1} et avance de ${lvl.bird.step} (sens horaire) quand une carte est jouée à sa place.</span>${lvl.renaissance ? '<span><b>Jeton Renaissance</b>Il se retourne à chaque carte jouée sur l’Oiseau. Côté Nuit (au départ) : aucune carte visible.</span>' : ''}</span></li>`;
   const center = lvl.order ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${ORDERS[lvl.order].label}</b>Au centre : ${ORDERS[lvl.order].text.toLowerCase()}</span></span></li>` : '';
   return `<div class="clockRules"><h3>Règles de l’horloge</h3>
-    ${rows || center ? `<ul class="qrules">${center}${rows}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
+    ${rows || center || bird ? `<ul class="qrules">${bird}${center}${rows}${moves}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
     <ul class="common"><li>Au moins 1 carte par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
     <li>${lvl.noLimit ? 'Pas de limite à 24' : '24 maximum par quartier'}</li>${lvl.noFaceUp ? '<li class="alert">Aucune carte face visible</li>' : ''}</ul></div>`;
 }
@@ -507,7 +551,7 @@ function setRot(rot) {
   const next = ((rot % QUARTERS) + QUARTERS) % QUARTERS;
   const delta = ((next * 60 - state.turnDeg) % 360 + 540) % 360 - 180;   // chemin le plus court
   state.turnDeg += delta; state.rot = next;
-  state.level = turned(levelById(state.level.id), next);
+  state.level = turned(levelOf(state.level.id, state.ren), next);
 }
 
 const tokensHtml = () => `<span class="tokens" title="Cartes face visible autorisées">${Array.from({ length: state.rappel + state.bonus }, (_, i) => `<i class="tok ${i < state.rappel + state.bonus - state.faceUsed ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -531,7 +575,16 @@ function othersStrip(myIdx) {
   }).join('')}</div>`;
 }
 
-const blindLine = () => state.level.noFaceUp ? '<p class="hint forced">Cartes visibles interdites sur cette horloge.</p>' : '';
+const blindLine = () => {
+  if (state.level.noFaceUp) return '<p class="hint forced">Cartes visibles interdites sur cette horloge.</p>';
+  return canFaceUp(state.level, state.needle, state.placements) ? '' : '<p class="hint forced">Jeton Renaissance côté Nuit : pas de carte visible.</p>';
+};
+/* où est l'oiseau, et s'il a déjà fait perdre l'épreuve */
+function birdLine() {
+  const t = birdTrace(state.level, state.needle, state.placements);
+  if (!t) return '';
+  return `<p class="hint forced">Oiseau de Sable au quartier n°${t.pos + 1}.${birdFailed(state.level, t) ? ' <span class="bkNo">Il a franchi l’aiguille trop tôt : épreuve compromise.</span>' : ''}</p>`;
+}
 
 const roomLine = () => isOnline() ? `<p class="dim" style="font-size:12px;margin:-6px 0 0">Salon « ${esc(state.net.lob.meta.name)} » · code ${esc(state.net.code)}</p>` : '';
 
@@ -554,6 +607,7 @@ function renderPanel() {
       <div>
         <div class="field"><span>Joueurs</span><span class="seg">${[2, 3, 4].map((n) => `<button data-a="set" data-k="nPlayers" data-v="${n}" class="${state.nPlayers === n ? 'on' : ''}">${n}</button>`).join('')}</span></div>
         ${state.level.chapterNo !== 'I' ? '' : `<div class="field"><span>Aiguille <small class="dim">(avant le n°)</small></span><span class="seg">${[0, 1, 2, 3, 4, 5].map((n) => `<button data-a="needle" data-v="${n}" class="${state.needle === n ? 'on' : ''}">${n + 1}</button>`).join('')}</span></div>`}
+        ${state.level.ext ? '' : `<div class="field"><span>Jeton Renaissance <small class="dim">(Mirage)</small></span><label class="switch"><input type="checkbox" data-a="ren" ${state.ren ? 'checked' : ''}></label></div>`}
         <div class="field"><span>Décalage des quartiers</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="offset" data-a="offset" min="-30" max="60" step="5" value="${state.offset}" style="width:120px;accent-color:var(--gold)"><b id="offVal" style="width:42px;text-align:right">${state.offset}°</b></span></div>
         <div class="field"><span>Écran de passage <small class="dim">(mains cachées entre amis)</small></span><label class="switch"><input type="checkbox" id="cover" ${state.cover ? 'checked' : ''} data-a="cover"></label></div>
       </div>
@@ -589,9 +643,10 @@ function renderPanel() {
     } else {
       const can = myTurn(), free = left - [...state.glow].filter((id) => mine.hand.some((c) => c.id === id)).length;
       h += `${othersStrip(idx)}<div><h3>${online ? (can ? 'À toi de jouer' : `Au tour de ${pName(state.players[state.cur], state.cur)}`) : `Au tour de Joueur ${state.cur + 1}`}</h3>
-        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) ? 'vis' : ''} ${canPlay(state.level, mine.hand, c.id) ? '' : 'off'}" data-id="${c.id}" ${can && canPlay(state.level, mine.hand, c.id) ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
+        <div class="myhand">${mine.hand.map((c) => `<button class="hc ${state.selected === c.id ? 'sel' : ''} ${state.glow.has(c.id) && canFaceUp(state.level, state.needle, state.placements) ? 'vis' : ''} ${canPlay(state.level, mine.hand, c.id) ? '' : 'off'}" data-id="${c.id}" ${can && canPlay(state.level, mine.hand, c.id) ? `data-a="pick" data-v="${c.id}"` : ''} aria-label="${cardLabel(c)}"><img src="${frontSrc(c)}" alt="${cardLabel(c)}"></button>`).join('')}</div></div>
         ${forcedQuarter(state.level, state.needle, state.placements.length) !== null ? `<p class="hint forced">Cette carte doit aller sur le quartier n°${((forcedQuarter(state.level, state.needle, state.placements.length) - state.needle + QUARTERS) % QUARTERS) + 1}.</p>` : ''}
         ${state.level.order ? `<p class="hint forced">${ORDERS[state.level.order].text}.</p>` : ''}
+        ${birdLine()}
         ${blindLine()}${Progress.isDone('1-1') || state.level.noFaceUp ? '' : `<p class="dim hint">${can ? (state.selected ? 'Touche le quartier où la poser.' : 'Touche une carte, puis un quartier.') : 'Tu peux préparer ta main en attendant ton tour.'} Appui long 1,5 s = carte visible (re-appui long : annuler) · ${free} indice${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}.</p>`}`;
     }
     h += `<div class="hideM"><h3>Mains (dos)</h3>${handsOverview()}</div>`;
@@ -709,6 +764,7 @@ async function runResolution(demo) {
   }
   state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(2800);                // toutes les cartes retournées, bien en vue if (!alive()) return;
   Sfx.stop();
+  if (!demo) Progress.tried(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
   renderAll();
@@ -719,6 +775,7 @@ function showResult(ev) {
 }
 
 function runDemo() {
+  state.ren = false; state.level = levelById(state.level.id);
   state.cards = {}; state.players = []; state.demo = true;
   state.placements = bookExample(); state.placements.forEach((p) => (state.cards[p.card.id] = p.card));
   runResolution(true);
@@ -732,7 +789,7 @@ function syncGame(lob) {
   N.broken = order.some((u) => !pm[u]);
   state.mode = 'online';
   const sameClock = state.level.id === g.levelId;
-  state.level = levelById(g.levelId); state.needle = state.level.needle; state.offset = 30; state.cover = false;
+  state.ren = !!g.ren; state.level = levelOf(g.levelId, state.ren); state.needle = state.level.needle; state.offset = 30; state.cover = false;
   if (!sameClock) { state.rot = 0; state.turnDeg = 0; }
   setRot(g.rot || 0);
   N.levelIdx = Math.max(0, meta.levelsArr.indexOf(g.levelId));
@@ -747,7 +804,7 @@ function syncGame(lob) {
   state.nPlayers = order.length; state.me = order.indexOf(Net.uid);
   state.cur = g.turn ? order.indexOf(g.turn) : -1;
   // enregistré dès la réception : compte aussi chez un ami, même si l'hôte relance avant la fin de l'animation
-  if (g.phase === 'resolution' && g.success && state.me >= 0) Progress.complete(g.levelId);
+  if (g.phase === 'resolution' && state.me >= 0) { Progress.tried(g.levelId); if (g.success) Progress.complete(g.levelId); }
   state.cards = {}; state.players.forEach((p) => [...p.hand, ...p.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = arr(g.placements).map((p) => { const card = cardFromId(p.id); state.cards[card.id] = card; return { card, quarter: p.q, order: p.o, faceUp: !!p.f, owner: order.indexOf(p.u) }; });
   if (state.selected && !(state.players[state.me]?.hand || []).some((c) => c.id === state.selected)) state.selected = state.pending = null;
@@ -789,6 +846,7 @@ panel.addEventListener('input', (e) => {
 panel.addEventListener('change', (e) => {
   const a = e.target.dataset.a;
   if (a === 'cover') state.cover = e.target.checked;
+  if (a === 'ren') { state.ren = e.target.checked; state.level = levelOf(state.level.id, state.ren); renderAll(); }
   if (a === 'face') { state.pendingFace = e.target.checked; renderAll(); }
 });
 stage.addEventListener('click', (e) => {
@@ -799,7 +857,7 @@ stage.addEventListener('click', (e) => {
   playNow(state.selected, +h.dataset.q);            // pose immédiate, sans validation
 });
 function playNow(cardId, quarter) {
-  const faceUp = state.glow.has(cardId);
+  const faceUp = state.glow.has(cardId) && canFaceUp(state.level, state.needle, state.placements);
   state.glow.delete(cardId);
   state.pending = { cardId, quarter }; state.pendingFace = faceUp;
   return confirmPlay();
@@ -809,6 +867,7 @@ function playNow(cardId, quarter) {
 const lp = { t: null, fired: false };
 function toggleGlow(id) {
   if (state.phase !== 'pose' || state.level.noFaceUp) return;
+  if (!state.glow.has(id) && !canFaceUp(state.level, state.needle, state.placements)) return Sand.show('Nuit : cartes cachées');
   const idx = isOnline() ? state.me : state.cur, mine = state.players[idx];
   if (!mine || !mine.hand.some((c) => c.id === id)) return;
   if (state.glow.has(id)) state.glow.delete(id);
@@ -831,7 +890,7 @@ panel.addEventListener('contextmenu', (e) => { if (e.target.closest('.hc')) e.pr
 function startLocal(levelId) {
   state.mode = 'local'; state.net = null; state.phase = 'setup'; state.placements = []; state.players = [];
   state.level = levelById(levelId); state.needle = state.level.needle; state.offset = 30; state.key = null;
-  state.rot = 0; state.turnDeg = 0;
+  state.rot = 0; state.turnDeg = 0; state.ren = false;
   resetBoard(); document.body.dataset.view = 'game'; renderAll();
 }
 function goMenu() {

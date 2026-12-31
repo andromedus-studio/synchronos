@@ -138,6 +138,20 @@ const LEVELS = [
       { rules: [] }, { rules: [] }, { rules: [{ type: 'target', v: 12 }] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'max' }] }, { rules: [] },
     ],
   },
+
+  /* ---- Extension Mirage : l'Oiseau de Sable ----
+     bird.start = quartier de départ (compté depuis l'aiguille, 0 = n°1) ; bird.mode : 'never' ne franchit jamais l'aiguille,
+     'last' la franchit avec la dernière carte et pas avant. quarters[i].move : + sens horaire, - antihoraire. */
+  ...[
+    ['M-1', 1, 'tourbillon', 'never', 0, [1, 1, 0, 1, 0, 0]],
+    ['M-2', 2, 'perles', 'never', 3, [0, 0, 1, 0, -5, 0]],
+    ['M-3', 3, 'vitraux', 'never', 5, [-2, 0, -2, 0, -2, 0]],
+    ['M-4', 4, 'oiseaudor', 'last', 2, [-1, -2, -3, 3, 2, 1]],
+  ].map(([id, clock, theme, mode, start, moves]) => ({
+    id, ext: 'mirage', chapter: 'Mirage', chapterNo: 'M', clock, theme, needle: 0, noLimit: false, boss: clock === 4,
+    title: `Mirage · Horloge ${clock}${clock === 4 ? ' · Boss' : ''}`, bird: { start, mode, step: 1 },
+    quarters: moves.map((move) => ({ rules: [], move })),
+  })),
 ];
 
 const COLOR_NAME = { solar: 'Solaire', lunar: 'Lunaire' };
@@ -170,6 +184,42 @@ const ruleLabel = (r) => r.type === 'count' ? `${r.n}×${r.color ? ' ' + COLOR_G
   : r.type === 'min' ? `▼${r.color ? ' ' + COLOR_GLYPH[r.color] : ''}`
   : r.type === 'forbid' ? `✕ ${r.values[0]}-${r.values[r.values.length - 1]}`
   : `${COLOR_GLYPH.solar}+${COLOR_GLYPH.lunar}`;
+
+/* ---------- Oiseau de Sable ---------- */
+const BIRD_RULE = {
+  never: { icon: '✕', text: 'L’Oiseau de Sable ne doit jamais franchir l’aiguille' },
+  last: { icon: '⏱', text: 'L’Oiseau de Sable franchit l’aiguille avec la dernière carte, et pas avant' },
+};
+const moveLabel = (m) => (m > 0 ? `↻ ${m}` : `↺ ${-m}`);
+const describeMove = (m) => `Chaque carte jouée ici déplace l’Oiseau de ${Math.abs(m)} quartier${Math.abs(m) > 1 ? 's' : ''} dans le sens ${m > 0 ? 'horaire' : 'antihoraire'}`;
+
+/* Horloge du jeu de base avec le jeton Renaissance : l'oiseau (2 quartiers) part du quartier de l'aiguille. */
+const withRenaissance = (level) => (level.bird ? level : { ...level, renaissance: true, bird: { start: 0, mode: 'last', step: 2 } });
+const levelOf = (id, ren) => (ren ? withRenaissance(levelById(id)) : levelById(id));
+
+/* Rejoue les déplacements. total = quartiers parcourus depuis le quartier n°1 (non ramené à 0-5),
+   crossed = ordres des cartes qui ont fait franchir l'aiguille, night = face Nuit du jeton Renaissance. */
+function birdTrace(level, needle, placements) {
+  if (!level.bird) return null;
+  let total = level.bird.start, night = !!level.renaissance;
+  const crossed = [];
+  placements.slice().sort((a, b) => a.order - b.order).forEach((p) => {
+    const at = (p.quarter - needle + QUARTERS) % QUARTERS, pos = ((total % QUARTERS) + QUARTERS) % QUARTERS;
+    const here = at === pos;
+    const move = (level.quarters[at].move || 0) + (here ? level.bird.step : 0);
+    if (pos + move < 0 || pos + move >= QUARTERS) crossed.push(p.order);
+    total += move;
+    if (here && level.renaissance) night = !night;
+  });
+  return { total, pos: ((total % QUARTERS) + QUARTERS) % QUARTERS, crossed, night };
+}
+/* l'épreuve est-elle déjà perdue à cause de l'oiseau ? */
+const birdFailed = (level, trace) => !!trace && trace.crossed.some((o) => level.bird.mode === 'never' || o < 12);
+/* a-t-on le droit de jouer une carte face visible maintenant ? */
+function canFaceUp(level, needle, placements) {
+  if (level.noFaceUp) return false;
+  return !(level.renaissance && birdTrace(level, needle, placements).night);
+}
 
 /* Quartier imposé pour la prochaine carte (placed = nombre déjà posé), ou null si libre. */
 function forcedQuarter(level, needle, placed) {
@@ -327,6 +377,13 @@ function evaluate(level, placements) {
     });
   });
 
+  if (level.bird) {
+    const t = birdTrace(level, level.needle, placements), early = birdFailed(level, t);
+    const ok = !early && (level.bird.mode === 'never' || t.crossed.includes(12));
+    checks.push({ id: 'bird', ok, label: BIRD_RULE[level.bird.mode].text,
+      detail: ok ? '' : early ? `Aiguille franchie à la carte n°${t.crossed[0]}` : 'La dernière carte ne l’a pas fait franchir', quarters: [] });
+  }
+
   return { order, quarters, checks, success: checks.every((c) => c.ok) };
 }
 
@@ -361,10 +418,10 @@ function dealIds(order) {
   return { hands, reserve };
 }
 
-function newGameNode(order, levelId, attempt, bonus, rot) {
+function newGameNode(order, levelId, attempt, bonus, rot, ren) {
   const d = dealIds(order);
   return {
-    phase: 'discussion', levelId, attempt, bonus: bonus || 0, rot: rot || 0, order,
+    phase: 'discussion', levelId, attempt, bonus: bonus || 0, rot: rot || 0, ren: ren ? 1 : 0, order,
     hands: d.hands, reserve: d.reserve,
     played: Object.fromEntries(order.map((u) => [u, 0])),
     lotB: false, starter: null, turn: null, placements: [], faceUsed: 0, success: null,
