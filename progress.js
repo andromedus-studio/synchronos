@@ -75,9 +75,6 @@ const Progress = (() => {
     },
     count: () => CHAPTERS.reduce((s, c) => s + c.clocks.filter((id) => done[id]).length, 0),
     total: CHAPTERS.length * 4,
-    /* jeton Renaissance : après avoir tenté les 4 horloges Mirage (gagnées ou non), sur cet appareil */
-    renaissance: () => CHAPTERS.find((c) => c.ext).clocks.every((id) => done[id] || read('synchronos:tried')[id]),
-    tried(id) { if (id.startsWith('M-')) write('synchronos:tried', { ...read('synchronos:tried'), [id]: 1 }); },
     onChange(f) { subs.add(f); },
     complete(id) {
       if (done[id]) return;

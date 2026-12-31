@@ -164,10 +164,9 @@ const Online = (() => {
         <input id="rname" maxlength="30" value="${esc(form.name)}">
         <div class="field"><span>Joueurs maximum</span>${seg('max', [2, 3, 4], form.max)}</div>
       </div>
+      ${levelById(form.start).ext ? '<p class="note">Mode expert : réservé aux horloges du jeu de base (Mirage a déjà son oiseau).</p>' : expertCard(form.ren, 'id="ren"')}
       <h3 class="pickTitle">Choisis l’horloge de départ</h3>
       <div class="list">${chaptersHtml(true)}</div>
-      ${levelById(form.start).ext ? '' : `<div class="box"><div class="field"><span>Jeton Renaissance <small class="dim">(Mirage)</small></span><label class="toggle"><input type="checkbox" id="ren" aria-label="Jeton Renaissance" ${form.ren && Progress.renaissance() ? 'checked' : ''} ${Progress.renaissance() ? '' : 'disabled'}><i></i></label></div>
-        <p class="note">${Progress.renaissance() ? 'Ajoute l’Oiseau de Sable aux horloges de cette partie.' : 'Se débloque après avoir tenté les 4 horloges Mirage.'}</p></div>`}
       <div class="openBar"><button class="btn" data-n="open">Ouvrir le salon · ${esc(levelById(form.start).title)}</button></div>`, 'create');
   }
 
@@ -177,7 +176,7 @@ const Online = (() => {
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
     await db.set(`${BASE}/${c}`, {
-      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, ren: !ext && form.ren && Progress.renaissance() ? 1 : 0, status: 'waiting', createdAt: now, updatedAt: now },
+      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, ren: !ext && form.ren ? 1 : 0, status: 'waiting', createdAt: now, updatedAt: now },
       players: { [uid]: { name: pseudo, joinedAt: now } },
     });
     db.onDisconnectRemove(`${BASE}/${c}`);
@@ -242,7 +241,7 @@ const Online = (() => {
       <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
-        ${m.ren ? '<p class="hint forced">Jeton Renaissance : l’Oiseau de Sable est de la partie.</p>' : ''}
+        ${m.ren ? '<p class="hint forced">Mode expert : l’Oiseau de Sable est de la partie.</p>' : ''}
         <div><h3>Horloge de départ</h3>${levelChips(arr(m.levels).slice(0, 1))}<p class="dim" style="font-size:12px;margin:2px 0 0">Puis les suivantes, à chaque réussite.</p></div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>
@@ -354,7 +353,7 @@ const Online = (() => {
       screens.querySelectorAll('[data-n=create],[data-n=browse]').forEach((x) => (x.disabled = pseudo.length < 2));
     }
     if (e.target.id === 'rname') form.name = e.target.value;
-    if (e.target.id === 'ren') form.ren = e.target.checked;
+    if (e.target.id === 'ren') { form.ren = e.target.checked; e.target.closest('.expert').classList.toggle('on', form.ren); }
   });
   function sendChat(text) {
     if (!code) return;

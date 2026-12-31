@@ -201,6 +201,13 @@ const renPopup = (night) => showInfoPopup('Jeton Renaissance', night ? '☾ Nuit
   night ? 'Côté Nuit : vous ne pouvez pas jouer de carte face visible.' : 'Côté Jour : les cartes face visible sont autorisées.',
   `${BIRD_RULE.last.text}.`, 'Le jeton se retourne à chaque carte jouée devant le quartier de l’Oiseau.']);
 
+/* Mode expert (jeton Renaissance) : case à cocher avec l'oiseau et la règle. input = attributs de la case. */
+const expertCard = (checked, input) => `<label class="expert ${checked ? 'on' : ''}">
+  <span class="exHead">${birdSvg(2)}<span class="exName"><b>Mode expert</b><small>Jeton Renaissance · plus difficile</small></span><input type="checkbox" ${input} ${checked ? 'checked' : ''} aria-label="Mode expert"></span>
+  <span class="exRules"><span>L’Oiseau de Sable part du n°1 et avance de <b>2</b> quand une carte est jouée devant lui.</span>
+  <span>Il doit franchir l’aiguille avec la <b>dernière carte</b>. Plus tôt : la partie s’arrête.</span>
+  <span>Le jeton commence côté <b>Nuit</b> (aucune carte visible) et se retourne à chaque carte jouée devant l’Oiseau.</span></span></label>`;
+
 /* oiseau, symbole central et jeton, posés sur le plateau */
 function renderBird(g, lvl) {
   let bird = stage.querySelector('.bird'), tok = stage.querySelector('.renToken');
@@ -592,7 +599,7 @@ function birdLine() {
 const roomLine = () => isOnline() ? `<p class="dim" style="font-size:12px;margin:-6px 0 0">Salon « ${esc(state.net.lob.meta.name)} » · code ${esc(state.net.code)}</p>` : '';
 
 function renderPanel() {
-  $('#lvlTitle').textContent = state.level.title;
+  $('#lvlTitle').textContent = state.level.title + (state.level.renaissance ? ' · Expert' : '');
   $('#btnReset').hidden = false;
   $('#btnReset').textContent = isOnline() ? 'Quitter' : 'Menu';
   const P = state.phase, online = isOnline();
@@ -610,7 +617,7 @@ function renderPanel() {
       <div>
         <div class="field"><span>Joueurs</span><span class="seg">${[2, 3, 4].map((n) => `<button data-a="set" data-k="nPlayers" data-v="${n}" class="${state.nPlayers === n ? 'on' : ''}">${n}</button>`).join('')}</span></div>
         ${state.level.chapterNo !== 'I' ? '' : `<div class="field"><span>Aiguille <small class="dim">(avant le n°)</small></span><span class="seg">${[0, 1, 2, 3, 4, 5].map((n) => `<button data-a="needle" data-v="${n}" class="${state.needle === n ? 'on' : ''}">${n + 1}</button>`).join('')}</span></div>`}
-        ${state.level.ext ? '' : `<div class="field"><span>Jeton Renaissance <small class="dim">(Mirage)</small></span><label class="switch"><input type="checkbox" data-a="ren" ${state.ren ? 'checked' : ''}></label></div>`}
+        ${state.level.ext ? '' : expertCard(state.ren, 'data-a="ren"')}
         <div class="field"><span>Décalage des quartiers</span><span class="row" style="flex-wrap:nowrap"><input type="range" id="offset" data-a="offset" min="-30" max="60" step="5" value="${state.offset}" style="width:120px;accent-color:var(--gold)"><b id="offVal" style="width:42px;text-align:right">${state.offset}°</b></span></div>
         <div class="field"><span>Écran de passage <small class="dim">(mains cachées entre amis)</small></span><label class="switch"><input type="checkbox" id="cover" ${state.cover ? 'checked' : ''} data-a="cover"></label></div>
       </div>
@@ -771,7 +778,6 @@ async function runResolution(demo) {
   }
   state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(2800);                // toutes les cartes retournées, bien en vue if (!alive()) return;
   Sfx.stop();
-  if (!demo) Progress.tried(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
   renderAll();
@@ -786,7 +792,6 @@ async function birdStop(ev, demo, alive, line) {
   state.placements.forEach((p) => state.revealed.add(p.card.id)); renderStage();
   await sleep(1500); if (!alive()) return;
   Sfx.stop();
-  if (!demo) Progress.tried(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = Math.min(3, state.bonus + 1);
   renderAll();
@@ -826,7 +831,7 @@ function syncGame(lob) {
   state.nPlayers = order.length; state.me = order.indexOf(Net.uid);
   state.cur = g.turn ? order.indexOf(g.turn) : -1;
   // enregistré dès la réception : compte aussi chez un ami, même si l'hôte relance avant la fin de l'animation
-  if (g.phase === 'resolution' && state.me >= 0) { Progress.tried(g.levelId); if (g.success) Progress.complete(g.levelId); }
+  if (g.phase === 'resolution' && g.success && state.me >= 0) Progress.complete(g.levelId);
   state.cards = {}; state.players.forEach((p) => [...p.hand, ...p.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = arr(g.placements).map((p) => { const card = cardFromId(p.id); state.cards[card.id] = card; return { card, quarter: p.q, order: p.o, faceUp: !!p.f, owner: order.indexOf(p.u) }; });
   if (state.selected && !(state.players[state.me]?.hand || []).some((c) => c.id === state.selected)) state.selected = state.pending = null;
