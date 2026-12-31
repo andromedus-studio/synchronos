@@ -2,7 +2,7 @@
 
 Adaptation fan-made, en HTML/CSS/JS pur, du jeu coopératif de plateau **Take Time**.
 Dernière mise à jour : **30/12/2026**. Auteur : Dam (andromedus-studio).
-Dernière version livrée : **v20261231-1630**.
+Dernière version livrée : **v20261231-2359**.
 
 ---
 
@@ -22,7 +22,7 @@ Dernière version livrée : **v20261231-1630**.
 
 **Attention dans le CSS** : la classe `.back` désigne le dos des cartes. Le bouton « Retour » doit être ciblé avec `button.back` (sinon les cartes s'affichent écrasées et noires).
 
-**Au moment de cette fiche** : la v20261231-1630 vient d’être livrée (`engine.js`, `game.js`, `online.js`, `progress.js`, `clock.js`, `livre.js`, `style.css`, `index.html`, `sw.js`). Vérifier qu’elle est déposée.
+**Au moment de cette fiche** : la v20261231-2359 vient d’être livrée (mêmes 9 fichiers que la v1630, pas encore sur le dépôt au moment de la livraison). Vérifier qu’elle est déposée.
 
 ---
 
@@ -84,7 +84,7 @@ Règle au **centre de l'aiguille** : ordre dans lequel **chaque joueur** pose se
 ---
 
 ### Extension Mirage (31/12, d'après les photos de Dam ; aiguille fixe, max 24)
-L'Oiseau de Sable avance de 1 (sens horaire) quand une carte est jouée devant lui ; les quartiers à flèche le déplacent (s'additionne). Les coups perdants ne sont pas bloqués : la condition échoue à la résolution. Ordre des horloges = ordre des photos (**à confirmer**).
+L'Oiseau de Sable avance de 1 (sens horaire) quand une carte est jouée devant lui ; les quartiers à flèche le déplacent (s'additionne). Un franchissement au mauvais moment arrête la partie aussitôt (échec). Ordre des horloges = ordre des photos (**à confirmer**).
 
 | Horloge | Déplacements | Départ | Condition | Thème |
 |---|---|---|---|---|
@@ -248,3 +248,4 @@ Ajouter aussi le nom du chapitre dans `progress.js` (`CHAPTERS`) et, pour un nou
 - **30/12** (v1500) : à partir du chapitre III, l’orientation des défis est libre. `turnable: true` ajouté au chapitre IV ; à garder sur les chapitres suivants sauf indication contraire.
 - **30/12** (v1830) : fondus entre écrans et fenêtres (`Fade`), livre des règles en 10 pages sur l’accueil (`Book`), le tout dans `livre.js`. **Mettre le livre à jour à chaque nouvelle règle ou nouveau chapitre.**
 - **31/12** (v20261231-1630) : extension Mirage et jeton Renaissance, 2 pages ajoutées au livre.
+- **31/12** (v20261231-2359) : extension à part en haut du menu ; ambiance orange foncé en Mirage ; oiseau = grande ombre orange animée hors du cadran ; franchissement au mauvais moment = partie arrêtée aussitôt (remplace « échec à la résolution »).

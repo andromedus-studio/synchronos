@@ -8,7 +8,7 @@ const Online = (() => {
   let code = null, unsubLob = null, unsubList = null, flash = '';
   const form = { name: '', max: 4, start: null, ren: false };
 
-  const setView = (v) => { const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
+  const setView = (v) => { if (v !== 'game') delete document.body.dataset.ext; const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
   function show(html, cls = '') {
     stopList();
@@ -88,10 +88,12 @@ const Online = (() => {
   /* pick = false : entraînement local (tout est ouvert) ; pick = true : choix de l'horloge de départ d'un salon */
   function chaptersHtml(pick = false) {
     const here = frontier();
-    return CHAPTERS.filter((ch) => !pick || ch.clocks.some((id) => LEVELS.some((l) => l.id === id))).map((ch) => {
+    const shown = CHAPTERS.filter((ch) => !pick || ch.clocks.some((id) => LEVELS.some((l) => l.id === id)));
+    const block = (ch) => {
       const n = ch.clocks.filter((id) => Progress.isDone(id)).length;
-      return `<section class="chapter ${n === 4 ? 'full' : ''}">
-        <div class="chHead"><b>${chapterTitle(ch)}</b><span class="dim">${n}/4</span></div>
+      return `<section class="chapter ${n === 4 ? 'full' : ''} ${ch.ext ? 'ext' : ''}">
+        ${ch.ext ? '<span class="extTag">Extension</span>' : ''}
+        <div class="chHead"><b>${ch.ext ? ch.roman : chapterTitle(ch)}</b><span class="dim">${n}/4</span></div>
         <div class="clocks">${ch.clocks.map((id, i) => {
           const lv = LEVELS.find((l) => l.id === id), ok = Progress.isDone(id);
           const ready = !!lv && (!pick || Progress.isUnlocked(id)), sel = pick && form.start === id, p = `${pick ? 's' : 't'}${id}-`;
@@ -100,7 +102,9 @@ const Online = (() => {
           return `<button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="${chapterTitle(ch)}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}">
             ${art}<span class="num">${i + 1}</span><small>${text}</small></button>`;
         }).join('')}</div></section>`;
-    }).join('');
+    };
+    /* l'extension à part, en haut ; puis le jeu de base */
+    return shown.filter((ch) => ch.ext).map(block).join('') + '<h3 class="baseTitle">Jeu de base</h3>' + shown.filter((ch) => !ch.ext).map(block).join('');
   }
   function showChapters() {
     show(`<button class="back" data-n="title">← Retour</button><h2>Chapitres et horloges</h2>
@@ -285,7 +289,8 @@ const Online = (() => {
       if (faceUp) g.faceUsed = (g.faceUsed || 0) + 1;
       g.played[uid] = (g.played[uid] || 0) + 1;
       if (order.length === 2 && g.played[uid] === 2 && arr(g.reserve[uid]).length) { g.hands[uid] = g.hands[uid].concat(arr(g.reserve[uid])); g.reserve[uid] = []; }
-      if (g.placements.length >= 12) {
+      const trace = birdTrace(lv, lv.needle, g.placements.map((p) => ({ quarter: p.q, order: p.o })));
+      if (g.placements.length >= 12 || birdFailed(lv, trace)) {
         const ev = evaluate(lv, g.placements.map((p) => ({ card: cardFromId(p.id), quarter: p.q, order: p.o, faceUp: !!p.f })));
         g.phase = 'resolution'; g.turn = null; g.success = ev.success;
         g.bonus = ev.success ? 0 : Math.min(3, (g.bonus || 0) + 1);

@@ -300,6 +300,13 @@ function evaluate(level, placements) {
   placements.slice().sort((a, b) => a.order - b.order).forEach((p) => quarters[p.quarter].cards.push(p));
   quarters.forEach((q) => (q.sum = q.cards.reduce((s, p) => s + p.card.value, 0)));
 
+  /* l'oiseau a franchi l'aiguille au mauvais moment : la partie s'arrête là, rien d'autre n'est jugé */
+  if (level.bird) {
+    const t = birdTrace(level, level.needle, placements);
+    if (birdFailed(level, t)) return { order, quarters, stopped: true, success: false,
+      checks: [{ id: 'bird', ok: false, label: BIRD_RULE[level.bird.mode].text, detail: `Aiguille franchie à la carte n°${t.crossed[0]} : partie arrêtée`, quarters: [] }] };
+  }
+
   const checks = [];
 
   const empty = order.filter((i) => quarters[i].cards.length === 0);
@@ -378,10 +385,10 @@ function evaluate(level, placements) {
   });
 
   if (level.bird) {
-    const t = birdTrace(level, level.needle, placements), early = birdFailed(level, t);
-    const ok = !early && (level.bird.mode === 'never' || t.crossed.includes(12));
+    const t = birdTrace(level, level.needle, placements);
+    const ok = level.bird.mode === 'never' || t.crossed.includes(12);
     checks.push({ id: 'bird', ok, label: BIRD_RULE[level.bird.mode].text,
-      detail: ok ? '' : early ? `Aiguille franchie à la carte n°${t.crossed[0]}` : 'La dernière carte ne l’a pas fait franchir', quarters: [] });
+      detail: ok ? '' : 'La dernière carte ne l’a pas fait franchir', quarters: [] });
   }
 
   return { order, quarters, checks, success: checks.every((c) => c.ok) };

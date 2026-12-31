@@ -6,10 +6,10 @@ const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
 const SEA = ['lagon', 'corail', 'abysses', 'tortue'];
 const DESERT = ['tourbillon', 'perles', 'vitraux', 'oiseaudor'];
 const THEMES = {
-  tourbillon: { brass: ['#ffeec2', '#c79a55', '#f1d59a', '#76521f'], leather: ['#d8e4ea', '#8fa7b8'], sky: ['#1b2a55', '#3b2a4f', '#8a4634'] },
-  perles:     { brass: ['#ffeec2', '#c79a55', '#f1d59a', '#76521f'], leather: ['#dfe8ec', '#93aaba'], sky: ['#24305c', '#8a4f42', '#d39a6c'] },
-  vitraux:    { brass: ['#ffe4c2', '#c28a55', '#f0c596', '#75481f'], leather: ['#dbe6ea', '#8ea5b5'], sky: ['#4a3a5e', '#b0765a', '#e8b98a'] },
-  oiseaudor:  { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#9a8a3a', '#4d430f'], sky: ['#a8684a', '#d99b6b', '#f3cd9a'] },
+  tourbillon: { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#7a3308', '#2e1202'], sky: ['#2a1030', '#6e2a14', '#b8540f'] },
+  perles:     { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#86390a', '#331502'], sky: ['#4a1c10', '#9a4310', '#d9721a'] },
+  vitraux:    { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#8f3f0b', '#381803'], sky: ['#5a220c', '#a84e10', '#e8861f'] },
+  oiseaudor:  { brass: ['#ffe9a8', '#d9820f', '#ffc04a', '#7a3c05'], leather: ['#a14d05', '#451c01'], sky: ['#6e2a08', '#c2630c', '#f59a1f'] },
   lagon:   { brass: ['#f7e3b0', '#bd9048', '#ecd08a', '#70501f'], leather: ['#155a6b', '#06222c'], sky: ['#1aa6b7', '#127a98', '#0b4f75'] },
   corail:  { brass: ['#ffe0c2', '#c98a55', '#f4c296', '#7b4a24'], leather: ['#1d4f6e', '#0a1f31'], sky: ['#1f8fa8', '#155f86', '#0c3a63'] },
   abysses: { brass: ['#d8e8ff', '#6f8fbe', '#b7ccee', '#33486e'], leather: ['#101f45', '#040a1a'], sky: ['#0b2a55', '#071a3a', '#030a1c'] },
@@ -130,6 +130,11 @@ const BIRD_PATH = 'M0-15C2-13 3-10 2.5-7C7-12 13-13 19-10C14-9 13-6 15-4C11-4 9-
 const birdSvg = (step) => `<svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="19" fill="#5a2a12" opacity=".72" stroke="#ffd27a" stroke-width="1.6"/>
   <path d="${BIRD_PATH}" transform="translate(0 -3) scale(.82)" fill="#ffc35c" stroke="#7a3d10" stroke-width="1"/>
   <circle cy="11.5" r="7" fill="#2a1306" stroke="#ffd27a" stroke-width="1"/><text y="11.8" text-anchor="middle" dominant-baseline="central" fill="#fff" style="font:800 10px system-ui">${step}</text></svg>`;
+/* grande ombre orange de l'oiseau, ailes qui battent (tête vers le haut du dessin) */
+const WING = 'M-2-6C-6-13-13-15-21-12C-16-10-15-8-18-6C-13-6-12-4-14-1C-9-3-8-1-9 2C-5-1-3 0-2 2Z';
+const birdShadowSvg = () => `<svg viewBox="-24 -24 48 48" aria-hidden="true"><g class="bob">
+  <g class="wing"><path d="${WING}"/></g><g transform="scale(-1 1)"><g class="wing"><path d="${WING}"/></g></g>
+  <path d="M0-16C2.4-15 3.2-12 2.6-9C4-5 3.4 0 2 4C4 9 6 12 5 19C2.5 15 1 13 0 10C-1 13-2.5 15-5 19C-6 12-4 9-2 4C-3.4 0-4-5-2.6-9C-3.2-12-2.4-15 0-16Z"/></g></svg>`;
 const tokenSvg = (night) => {
   const teeth = `<circle r="17" fill="none" stroke="${night ? '#d9b45b' : '#8a5a08'}" stroke-width="5" stroke-dasharray="6 4.9"/><circle r="15.5" fill="${night ? '#1c2458' : '#e8bd52'}" stroke="${night ? '#d9b45b' : '#8a5a08'}" stroke-width="2"/>`;
   return `<svg viewBox="-22 -22 44 44" aria-hidden="true">${teeth}` + (night

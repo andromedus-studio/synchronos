@@ -166,6 +166,7 @@ const Book = (() => {
       <li><span class="bkBadge move ccw">↺ 5</span> carte jouée ici : sens antihoraire.</li>
       <li>S’il est sur ce quartier, les deux s’additionnent : ↺ 5 + ↻ 1 = <b>↺ 4</b>.</li></ul>
       ${miniClock('perles', 'bk4-', levelById('M-2'))}
+      <p>Une <b>grande ombre orange</b> montre où il vole. S’il franchit l’aiguille au mauvais moment, la partie <b>s’arrête aussitôt</b>.</p>
       <p><b>✕</b> : il ne doit <b>jamais</b> franchir l’aiguille (horloges 1 à 3).</p>
       <p><b>⏱</b> : il la franchit avec la <b>12e carte</b>, et pas avant (horloge 4).</p>
       <p class="dim">Exemple : au n°6, avancer de 1 le fait passer au n°1 : il franchit l’aiguille.</p>`],

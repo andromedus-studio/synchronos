@@ -195,6 +195,7 @@ function showInfoPopup(title, chip, lines) {
   document.body.append(d); Fade.into(d, 220);
 }
 const birdPopup = (level) => showInfoPopup('L’Oiseau de Sable', BIRD_RULE[level.bird.mode].icon, [`${BIRD_RULE[level.bird.mode].text}.`,
+  'S’il la franchit au mauvais moment, la partie s’arrête aussitôt sur un échec.',
   `Quand une carte est jouée devant le quartier où il se trouve, il avance de ${level.bird.step} dans le sens horaire. Si ce quartier a aussi une flèche, les deux déplacements s’additionnent.`]);
 const renPopup = (night) => showInfoPopup('Jeton Renaissance', night ? '☾ Nuit' : '☀ Jour', [
   night ? 'Côté Nuit : vous ne pouvez pas jouer de carte face visible.' : 'Côté Jour : les cartes face visible sont autorisées.',
@@ -204,20 +205,22 @@ const renPopup = (night) => showInfoPopup('Jeton Renaissance', night ? '☾ Nuit
 function renderBird(g, lvl) {
   let bird = stage.querySelector('.bird'), tok = stage.querySelector('.renToken');
   if (!bird) {
-    bird = el('button', 'bird'); bird.type = 'button'; bird.setAttribute('aria-label', 'Oiseau de Sable'); stage.append(bird);
+    bird = el('div', 'bird'); bird.setAttribute('role', 'img'); parts.cones.after(bird);      // derrière le cadran et les cartes
     tok = el('button', 'renToken'); tok.type = 'button'; stage.append(tok);
   }
   const t = birdTrace(lvl, state.needle, state.phase === 'discussion' || state.phase === 'setup' ? [] : state.placements);
   bird.hidden = !t; tok.hidden = !t || !lvl.renaissance;
+  if (!t || !birdFailed(lvl, t)) stage.classList.remove('birdStop');      // nouvelle partie : aiguille normale
   if (!t) return;
   const key = `${lvl.id}|${state.attempts}`;
   if (bird.dataset.key !== key) { bird.dataset.key = key; bird.style.transition = 'none'; void bird.offsetWidth; requestAnimationFrame(() => (bird.style.transition = '')); }
-  const a = ang(state.needle) + t.total * 60, size = Math.max(34, g.S * 0.105), r = g.R * 0.54;
+  /* il vole dans la zone des cartes, un peu au-delà, tête dans le sens horaire */
+  const a = ang(state.needle) + t.total * 60, size = g.S * 0.42, r = Math.min(g.r0 + g.ch * 0.3, g.S * 0.43);
   Object.assign(bird.style, { left: g.c + 'px', top: g.c + 'px', width: size + 'px', height: size + 'px',
-    transform: `translate(-50%,-50%) rotate(${a}deg) translateY(${-r}px) rotate(${-a}deg)` });
-  if (bird.dataset.step !== String(lvl.bird.step)) { bird.dataset.step = lvl.bird.step; bird.innerHTML = birdSvg(lvl.bird.step); }
+    transform: `translate(-50%,-50%) rotate(${a}deg) translateY(${-r}px) rotate(90deg)` });
+  if (!bird.firstChild) bird.innerHTML = birdShadowSvg();
+  bird.setAttribute('aria-label', `Oiseau de Sable au quartier n°${t.pos + 1}`);
   bird.classList.toggle('lost', birdFailed(lvl, t));
-  bird.onclick = () => birdPopup(lvl);
   const face = t.night ? 'night' : 'day';
   if (tok.dataset.face !== face) {
     if (tok.dataset.face) tok.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }, { transform: 'rotateY(0)' }], { duration: 450 });
@@ -396,7 +399,7 @@ function renderStage() {
   svgTop.innerHTML = t;
   svg.innerHTML = s;
   svg.style.transform = `rotate(${state.turnDeg}deg)`;              // le plateau tourne, l'aiguille reste au nord
-  parts.dock.style.width = g.S + 'px'; parts.chat.hidden = !(isOnline() && (state.phase === 'discussion' || state.phase === 'result'));
+  parts.dock.style.width = Math.max(g.S, Math.min(320, $('#stageWrap').clientWidth)) + 'px'; parts.chat.hidden = !(isOnline() && (state.phase === 'discussion' || state.phase === 'result'));
   if (parts.chat.hidden) Chat.close(); else Chat.refreshDot();
   {
     const total = lvl.noFaceUp ? 0 : state.rappel + state.bonus, used = Math.min(total, state.faceUsed), res = Math.min(total - used, state.glow.size), tk = `${total}|${used}|${state.bonus}|${res}`;
@@ -579,11 +582,11 @@ const blindLine = () => {
   if (state.level.noFaceUp) return '<p class="hint forced">Cartes visibles interdites sur cette horloge.</p>';
   return canFaceUp(state.level, state.needle, state.placements) ? '' : '<p class="hint forced">Jeton Renaissance côté Nuit : pas de carte visible.</p>';
 };
-/* où est l'oiseau, et s'il a déjà fait perdre l'épreuve */
+/* où est l'oiseau */
 function birdLine() {
   const t = birdTrace(state.level, state.needle, state.placements);
   if (!t) return '';
-  return `<p class="hint forced">Oiseau de Sable au quartier n°${t.pos + 1}.${birdFailed(state.level, t) ? ' <span class="bkNo">Il a franchi l’aiguille trop tôt : épreuve compromise.</span>' : ''}</p>`;
+  return `<p class="hint forced">Oiseau de Sable au quartier n°${t.pos + 1}.</p>`;
 }
 
 const roomLine = () => isOnline() ? `<p class="dim" style="font-size:12px;margin:-6px 0 0">Salon « ${esc(state.net.lob.meta.name)} » · code ${esc(state.net.code)}</p>` : '';
@@ -689,6 +692,7 @@ function announceTurn() {
 
 let clockShown = null;
 function renderAll() {
+  if (state.level.ext) document.body.dataset.ext = state.level.ext; else delete document.body.dataset.ext;
   if (clockShown !== state.level.id) { if (clockShown) Fade.into(stage, 500); clockShown = state.level.id; }
   if (state.phase !== 'resolution') { Sfx.stop(); camera(null); } renderPanel(); renderStage(); announceTurn(); }
 
@@ -724,7 +728,9 @@ async function confirmPlay() {
   if (faceUp) state.faceUsed++;
   state.selected = state.pending = null; state.pendingFace = false;
   if (state.nPlayers === 2 && p.played === 2 && p.reserve.length) { p.hand.push(...p.reserve); p.reserve = []; }
-  if (state.placements.length >= 12) { state.cur = -1; renderAll(); setTimeout(() => runResolution(false), 700); return; }
+  if (state.placements.length >= 12 || birdFailed(state.level, birdTrace(state.level, state.needle, state.placements))) {
+    state.cur = -1; renderAll(); setTimeout(() => runResolution(false), 700); return;
+  }
   let next = (state.cur + 1) % state.nPlayers, guard = 0;
   while (!state.players[next].hand.length && guard++ < state.nPlayers) next = (next + 1) % state.nPlayers;
   state.cur = next; state.handShown = !state.cover; renderAll();
@@ -751,6 +757,7 @@ async function runResolution(demo) {
   const ev = evaluate(curLevel(), state.placements);
   state.needleAngle = needleRest(); renderAll(); await sleep(600); if (!alive()) return;
   const line = (t) => { const l = $('#resLine'); if (l) l.textContent = t; };
+  if (ev.stopped) return birdStop(ev, demo, alive, line);
   let prev = -Infinity;
   for (let k = 0; k < QUARTERS; k++) {
     const qi = ev.order[k];
@@ -767,6 +774,21 @@ async function runResolution(demo) {
   if (!demo) Progress.tried(state.level.id);
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);
+  renderAll();
+}
+
+/* L'oiseau heurte l'aiguille : elle vire au rouge et tremble, les cartes posées se dévoilent, échec. */
+async function birdStop(ev, demo, alive, line) {
+  line('L’Oiseau de Sable a franchi l’aiguille !');
+  await sleep(500); if (!alive()) return;                      // fin de son vol
+  stage.classList.add('birdStop'); if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+  await sleep(900); if (!alive()) return;
+  state.placements.forEach((p) => state.revealed.add(p.card.id)); renderStage();
+  await sleep(1500); if (!alive()) return;
+  Sfx.stop();
+  if (!demo) Progress.tried(state.level.id);
+  showResult(ev);
+  if (!isOnline() && !demo) state.bonus = Math.min(3, state.bonus + 1);
   renderAll();
 }
 
