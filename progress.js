@@ -39,8 +39,8 @@ const Progress = (() => {
     try {
       const cloud = (await Net.db.get(path(u.uid))) || {};
       if (user !== u) return;
-      const missing = Object.fromEntries(Object.entries(done).filter(([id]) => !cloud[id]));
-      done = { ...done, ...cloud }; write(key(), done);
+      const missing = Object.fromEntries(Object.entries(done).filter(([id, v]) => !cloud[id] || (v.x && !cloud[id].x)));
+      done = { ...done, ...cloud, ...missing }; write(key(), done);
       await push(missing);
     } catch {
       error = 'Lecture de la sauvegarde impossible (vérifie les règles Firebase).';
@@ -68,6 +68,7 @@ const Progress = (() => {
     get error() { return error; },
     get syncing() { return syncing; },
     isDone: (id) => !!done[id],
+    isExpert: (id) => !!done[id]?.x,               // réussie aussi avec l'oiseau (mode expert)
     /* jouable : déjà réussie (même chez un ami), la première, ou celle qui suit une réussite */
     isUnlocked(id) {
       const ext = id.startsWith('M-'), all = CHAPTERS.filter((c) => !!c.ext === ext).flatMap((c) => c.clocks), i = all.indexOf(id);
@@ -76,9 +77,9 @@ const Progress = (() => {
     count: () => CHAPTERS.reduce((s, c) => s + c.clocks.filter((id) => done[id]).length, 0),
     total: CHAPTERS.length * 4,
     onChange(f) { subs.add(f); },
-    complete(id) {
-      if (done[id]) return;
-      const entry = { at: Date.now() };
+    complete(id, expert) {
+      if (done[id] && (!expert || done[id].x)) return;
+      const entry = { at: done[id]?.at || Date.now(), ...(expert ? { x: 1 } : {}) };
       done = { ...done, [id]: entry }; write(key(), done);
       push({ [id]: entry }); emit();
     },

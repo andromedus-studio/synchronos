@@ -177,7 +177,8 @@ const Book = (() => {
       <ul><li>L’Oiseau part du quartier n°1 et avance de <b>2</b>.</li>
       <li>Il franchit l’aiguille avec la dernière carte, et pas avant.</li>
       <li>Le jeton commence côté <b>Nuit</b> : aucune carte visible.</li>
-      <li>Chaque carte jouée devant l’Oiseau le <b>retourne</b>. Côté Jour, les cartes visibles sont permises.</li></ul>`],
+      <li>Chaque carte jouée devant l’Oiseau le <b>retourne</b>. Côté Jour, les cartes visibles sont permises.</li></ul>
+      <p>Le décor suit le jeton : nuit ou plein jour. Une horloge réussie en salon avec ce mode porte un petit oiseau dans le menu.</p>`],
 
     ['Les chapitres', () => `
       <div class="bkChaps">${[['I', 'Éveil', 'nuit', 'Les bases. Pas de plafond sur les 3 premières horloges.'], ['II', 'Interdit', 'sapins', 'Des cartes interdites, puis aucun indice.'],

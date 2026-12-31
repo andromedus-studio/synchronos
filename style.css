@@ -480,3 +480,21 @@ body[data-view=game][data-ext=mirage] .qrules li{background:rgba(125,55,6,.42);b
 .exName small{font-size:12px;color:#ffb76a}
 .exHead input{width:26px;height:26px;flex:none;accent-color:#f08a1c}
 .exRules{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink)}
+
+/* ---------- mode expert : le décor suit le jeton ---------- */
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none}
+#sky i{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+#sky .night{background:radial-gradient(900px 620px at 8% 0%,rgba(230,112,20,.34),transparent 65%),radial-gradient(1000px 720px at 95% 100%,rgba(215,92,8,.32),transparent 65%),linear-gradient(rgba(120,55,8,.14),rgba(120,55,8,.14))}
+#sky .day{background:radial-gradient(520px 420px at 82% 6%,rgba(255,214,130,.75),rgba(255,160,50,.25) 45%,transparent 72%),linear-gradient(#b85a10 0%,#8a3b07 40%,#572202 72%,#2e1000 100%)}
+body[data-expert=night] #sky .night,body[data-expert=day] #sky .day{opacity:1}
+#bg{transition:filter 1.2s ease}
+body[data-expert=night] #bg{filter:sepia(.45) saturate(1.5) hue-rotate(-12deg)}
+body[data-expert=day] #bg{filter:sepia(1) saturate(2.8) hue-rotate(-14deg) brightness(1.15)}
+.panel,.top{transition:background-color 1.2s,border-color 1.2s}
+body[data-expert] .panel,body[data-expert] .top{border-color:rgba(232,134,42,.5)}
+body[data-expert=day] .panel{background-color:rgba(52,20,2,.8)}
+body[data-expert=day] .panel .dim,body[data-expert=day] .gearCap{color:#f3d7b0}
+.tileWrap{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.tileWrap .clockTile{width:100%}
+.exDone{align-self:center;width:28px;height:28px;display:block}
+.exDone svg{width:100%;height:100%;display:block;fill:#ff9a2e;transform:rotate(45deg);filter:drop-shadow(0 0 4px rgba(255,130,20,.85))}

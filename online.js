@@ -8,7 +8,7 @@ const Online = (() => {
   let code = null, unsubLob = null, unsubList = null, flash = '';
   const form = { name: '', max: 4, start: null, ren: false };
 
-  const setView = (v) => { if (v !== 'game') delete document.body.dataset.ext; const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
+  const setView = (v) => { if (v !== 'game') { delete document.body.dataset.ext; delete document.body.dataset.expert; } const changed = document.body.dataset.view !== v; document.body.dataset.view = v; if (changed) Fade.into(document.querySelector(v === 'game' ? '.layout' : '#screens')); $('#who').textContent = pseudo ? '👤 ' + pseudo : ''; };
   const stopList = () => { unsubList?.(); unsubList = null; };
   function show(html, cls = '') {
     stopList();
@@ -99,8 +99,9 @@ const Online = (() => {
           const ready = !!lv && (!pick || Progress.isUnlocked(id)), sel = pick && form.start === id, p = `${pick ? 's' : 't'}${id}-`;
           const art = lv ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${clockArt(100, lv.theme, p)}</svg>` : '';
           const text = !lv ? 'À venir' : !ready ? '🔒' : ok ? '✓ Réussie' : pick && id === here ? 'Tu en es là' : lv.boss ? 'Boss' : 'Jouer';
-          return `<button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="${chapterTitle(ch)}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}">
-            ${art}<span class="num">${i + 1}</span><small>${text}</small></button>`;
+          const ex = Progress.isExpert(id);
+          return `<div class="tileWrap"><button type="button" class="clockTile ${ok ? 'done' : ''} ${lv && lv.boss ? 'boss' : ''} ${sel ? 'sel' : ''}" data-n="${pick ? 'pick' : 'play'}" data-id="${id}" ${ready ? '' : 'disabled'} ${pick ? `aria-pressed="${sel}"` : ''} aria-label="${chapterTitle(ch)}, horloge ${i + 1}, ${text.replace('🔒', 'verrouillée').replace('✓ ', '')}${ex ? ', validée en mode expert' : ''}">
+            ${art}<span class="num">${i + 1}</span><small>${text}</small></button>${ex ? `<span class="exDone" title="Validée avec l’Oiseau">${birdShadowSvg()}</span>` : ''}</div>`;
         }).join('')}</div></section>`;
     };
     /* l'extension à part, en haut ; puis le jeu de base */

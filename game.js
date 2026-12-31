@@ -109,6 +109,8 @@ function buildBackground() {
   svg += `<defs><radialGradient id="vig" cx="50%" cy="48%" r="75%"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient></defs><rect width="1600" height="1000" fill="url(#vig)"/>`;
   bg.innerHTML = svg + '</svg>';
   document.body.prepend(bg);
+  const sky = document.createElement('div'); sky.id = 'sky'; sky.setAttribute('aria-hidden', 'true'); sky.innerHTML = '<i class="night"></i><i class="day"></i>';
+  document.body.prepend(sky);                                   // ciels du mode expert, derrière les engrenages
 }
 
 
@@ -217,6 +219,8 @@ function renderBird(g, lvl) {
   }
   const t = birdTrace(lvl, state.needle, state.phase === 'discussion' || state.phase === 'setup' ? [] : state.placements);
   bird.hidden = !t; tok.hidden = !t || !lvl.renaissance;
+  if (t && lvl.renaissance) document.body.dataset.expert = t.night ? 'night' : 'day';     // le décor suit le jeton
+  else delete document.body.dataset.expert;
   if (!t || !birdFailed(lvl, t)) stage.classList.remove('birdStop');      // nouvelle partie : aiguille normale
   if (!t) return;
   const key = `${lvl.id}|${state.attempts}`;
@@ -831,7 +835,7 @@ function syncGame(lob) {
   state.nPlayers = order.length; state.me = order.indexOf(Net.uid);
   state.cur = g.turn ? order.indexOf(g.turn) : -1;
   // enregistré dès la réception : compte aussi chez un ami, même si l'hôte relance avant la fin de l'animation
-  if (g.phase === 'resolution' && g.success && state.me >= 0) Progress.complete(g.levelId);
+  if (g.phase === 'resolution' && g.success && state.me >= 0) Progress.complete(g.levelId, !!g.ren);
   state.cards = {}; state.players.forEach((p) => [...p.hand, ...p.reserve].forEach((c) => (state.cards[c.id] = c)));
   state.placements = arr(g.placements).map((p) => { const card = cardFromId(p.id); state.cards[card.id] = card; return { card, quarter: p.q, order: p.o, faceUp: !!p.f, owner: order.indexOf(p.u) }; });
   if (state.selected && !(state.players[state.me]?.hand || []).some((c) => c.id === state.selected)) state.selected = state.pending = null;
