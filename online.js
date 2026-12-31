@@ -27,6 +27,8 @@ const Online = (() => {
       return `<i class="chip ${boss ? 'boss' : ''}">${ch.clocks.indexOf(id) + 1}${boss ? ' Boss' : ''}</i>`;
     }).join('')}</span></div>`;
   }).join('');
+  /* repère d'un salon en mode expert : le petit Oiseau de Sable */
+  const expertTag = `<div class="exTag">${birdShadowSvg()}<span>Mode expert</span></div>`;
   /* salons en attente qui ont encore une place */
   const waiting = (all) => Object.entries(all || {}).filter(([, l]) => l && l.meta && l.meta.status === 'waiting' && Net.now() - l.meta.updatedAt < 6 * 3600e3);
   const isOpen = ([, l]) => Object.keys(l.players || {}).length < l.meta.maxPlayers;
@@ -196,6 +198,7 @@ const Online = (() => {
         const pl = sortedPlayers(l.players), full = pl.length >= l.meta.maxPlayers;
         return `<div class="lobby">
           <div class="lh"><b>${esc(l.meta.name)}</b><span class="dim">code ${esc(c)}</span></div>
+          ${l.meta.ren ? expertTag : ''}
           <div class="dim">Hôte : ${esc(l.meta.hostName)} · Joueurs ${pl.length}/${l.meta.maxPlayers} : ${pl.map((p) => esc(p.name)).join(', ')}</div>
           <div class="dim">Départ :</div>${levelChips(arr(l.meta.levels).slice(0, 1))}
           <button class="btn" data-n="join" data-c="${esc(c)}" ${full ? 'disabled' : ''}>${full ? 'Complet' : 'Rejoindre'}</button></div>`;
@@ -242,7 +245,7 @@ const Online = (() => {
       <p class="dim">Code du salon : <b class="code">${esc(code)}</b> — ${host ? 'partage-le avec tes amis' : 'en attente de l’hôte'}</p>
       <div class="box">
         <div class="field"><span>Hôte</span><b>${esc(m.hostName)}</b></div>
-        ${m.ren ? '<p class="hint forced">Mode expert : l’Oiseau de Sable est de la partie.</p>' : ''}
+        ${m.ren ? expertTag : ''}
         <div><h3>Horloge de départ</h3>${levelChips(arr(m.levels).slice(0, 1))}<p class="dim" style="font-size:12px;margin:2px 0 0">Puis les suivantes, à chaque réussite.</p></div>
         <div><h3>Joueurs ${pl.length}/${m.maxPlayers}</h3>
           <ul class="plist">${pl.map((p) => `<li><span>${esc(p.name)}${p.uid === m.host ? ' <small class="dim">(hôte)</small>' : ''}${p.uid === uid ? ' <small class="dim">(toi)</small>' : ''}</span>

@@ -1,11 +1,14 @@
 /* Synchronos — OST en fondu enchaîné, réglables dans les paramètres.
    Thème dans les menus et les salons, P1 à P4 pendant les épreuves (selon la place de la pendule
    dans son chapitre), volume divisé par deux pendant la résolution.
+   Mirage et mode expert : les quatre morceaux « -1 » s'enchaînent, en commençant par celui de la
+   place de la pendule.
    ambiance.mp3 reste facultatif : tant qu'il manque, rien n'est joué. */
 const Bgm = (() => {
   const FILES = {
     theme: 'theme synchronos 1.mp3',
     p1: 'synchronos P1.mp3', p2: 'synchronos P2.mp3', p3: 'synchronos P3.mp3', p4: 'synchronos P4.mp3',
+    x1: 'synchronos P1-1.mp3', x2: 'synchronos P2-1.mp3', x3: 'synchronos P3-1.mp3', x4: 'synchronos P4-1.mp3',
     ambient: 'ambiance.mp3',
   };
   const AMBIENT_VOLUME = 0.3, FADE_MS = 2000, TICK = 50;
@@ -15,11 +18,12 @@ const Bgm = (() => {
   let volume = Math.min(100, Math.max(0, +read('volume', '50') || 0));
   let gesture = false, scene = 'theme';
   const players = {};   // nom → { el, level (0..1, avancement du fondu), missing }
+  const list = { clock: null, i: 0 };   // enchaînement Mirage / expert : pendule en cours, morceau en cours
 
   function player(name) {
     if (!players[name]) {
       const p = { el: new Audio(), level: 0, missing: false };
-      p.el.preload = 'auto'; p.el.loop = true; p.el.volume = 0;
+      p.el.preload = 'auto'; p.el.loop = name[0] !== 'x'; p.el.volume = 0;
       p.el.addEventListener('error', () => { p.missing = true; });
       p.el.src = encodeURI(FILES[name]);
       players[name] = p;
@@ -33,7 +37,17 @@ const Bgm = (() => {
     const atClock = typeof state !== 'undefined' && document.body.dataset.view === 'game' && state.level;
     if (!atClock) return { name: 'theme', duck: 1 };
     const n = +String(state.level.id).split('-')[1] || 1;
-    return { name: 'p' + ((n - 1) % 4 + 1), duck: state.phase === 'resolution' ? 0.5 : 1 };
+    const place = (n - 1) % 4, duck = state.phase === 'resolution' ? 0.5 : 1;
+    if (state.level.ext || state.ren) {
+      const clock = state.level.id + (state.ren ? '+' : '');
+      if (list.clock !== clock) { list.clock = clock; list.i = place; }
+      else if (players['x' + (list.i + 1)]?.el.ended) list.i = (list.i + 1) % 4;    // morceau fini : le suivant
+      for (let k = 0; k < 4; k++) {                                                // un fichier absent est sauté
+        const i = (list.i + k) % 4;
+        if (!players['x' + (i + 1)]?.missing) { list.i = i; return { name: 'x' + (i + 1), duck }; }
+      }
+    }
+    return { name: 'p' + (place + 1), duck };
   }
 
   const play = (p) => { if (p.el.paused) p.el.play()?.catch(() => { /* refusé : nouvel essai au prochain toucher */ }); };
