@@ -8,7 +8,8 @@ const QUARTERS = 6;
    noLimit : symbole ∞ au centre = pas de plafond à 24
    quarters[i].rules : règles propres au quartier i
      { type:'count', n:1, color:'solar' }  -> exactement n cartes (toutes de cette couleur si color)
-   turnable  : les joueurs tournent le plateau avant la pose (l'aiguille reste au nord) */
+   turnable  : les joueurs tournent le plateau avant la pose (l'aiguille reste au nord)
+   perQuarter: règle du centre « exactement n cartes devant chaque quartier » (chapitre V) */
 const LEVELS = [
   {
     id: '1-1',
@@ -136,6 +137,34 @@ const LEVELS = [
     theme: 'tortue', needle: 0, noLimit: false, turnable: true, order: 'hand', boss: true,
     quarters: [
       { rules: [] }, { rules: [] }, { rules: [{ type: 'target', v: 12 }] }, { rules: [{ type: 'min' }] }, { rules: [{ type: 'max' }] }, { rules: [] },
+    ],
+  },
+  {
+    id: '5-1', chapter: 'Quiétude', chapterNo: 'V', clock: 1, title: 'Quiétude V · Horloge 1',
+    theme: 'recif', needle: 0, noLimit: false, turnable: true, perQuarter: 2,
+    quarters: [
+      { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '5-2', chapter: 'Quiétude', chapterNo: 'V', clock: 2, title: 'Quiétude V · Horloge 2',
+    theme: 'polypes', needle: 0, noLimit: false, turnable: true, perQuarter: 2,
+    quarters: [
+      { rules: [{ type: 'min' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'target', v: 15 }] }, { rules: [] },
+    ],
+  },
+  {
+    id: '5-3', chapter: 'Quiétude', chapterNo: 'V', clock: 3, title: 'Quiétude V · Horloge 3',
+    theme: 'gorgones', needle: 0, noLimit: false, turnable: true, perQuarter: 2,
+    quarters: [
+      { rules: [{ type: 'min' }] }, { rules: [{ type: 'max' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '5-4', chapter: 'Quiétude', chapterNo: 'V', clock: 4, title: 'Quiétude V · Horloge 4 · Boss',
+    theme: 'corailor', needle: 0, noLimit: false, turnable: true, perQuarter: 2, boss: true,
+    quarters: [
+      { rules: [{ type: 'first', n: 3 }] }, { rules: [{ type: 'pair' }] }, { rules: [{ type: 'pair' }] }, { rules: [{ type: 'first', n: 2 }] }, { rules: [] }, { rules: [] },
     ],
   },
 
@@ -310,7 +339,15 @@ function evaluate(level, placements) {
   const checks = [];
 
   const empty = order.filter((i) => quarters[i].cards.length === 0);
-  checks.push({
+  if (level.perQuarter) {
+    const off = order.filter((i) => quarters[i].cards.length !== level.perQuarter);
+    checks.push({
+      id: 'filled', ok: off.length === 0,
+      label: `Exactement ${level.perQuarter} cartes devant chaque quartier`,
+      detail: off.map((i) => `n°${pos(i)} : ${quarters[i].cards.length}`).join(' ; '),
+      quarters: off,
+    });
+  } else checks.push({
     id: 'filled', ok: empty.length === 0,
     label: 'Au moins 1 carte devant chaque quartier',
     detail: empty.length ? `Quartier${empty.length > 1 ? 's' : ''} vide${empty.length > 1 ? 's' : ''} : n°${empty.map(pos).join(', n°')}` : '',

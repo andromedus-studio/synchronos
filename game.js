@@ -404,7 +404,7 @@ function renderStage() {
     const [a, b] = pt(R * 0.75, d), [c, e2] = pt(R * 1.0, d), [l1, l2] = pt(R * 0.875, d - 4), [r1, r2] = pt(R * 0.875, d + 4);
     t += `<path d="M${f(a)} ${f(b)} L${f(l1)} ${f(l2)} L${f(c)} ${f(e2)} L${f(r1)} ${f(r2)}Z" fill="url(#brass)" stroke="#3a2710" stroke-width="1"/>`;
   }
-  t += clockHub(R, lvl.noLimit, '', lvl.noFaceUp);
+  t += clockHub(R, lvl.noLimit, '', lvl.noFaceUp, lvl.perQuarter);
   if (state.active != null)
     t += `<path d="${wedge(g.R, ang(state.active), g.R * 0.6, g.R * 0.99)}" fill="rgba(243,220,154,.22)" stroke="#f3dc9a" stroke-width="1.5"/>`;
   svgTop.innerHTML = t;
@@ -511,10 +511,13 @@ function renderStage() {
   let mid = stage.querySelector('.centerRule');
   if (!mid) { mid = el('button', 'centerRule'); mid.type = 'button'; stage.append(mid); }
   const order = ORDERS[lvl.order], rule = lvl.bird && BIRD_RULE[lvl.bird.mode];
-  mid.hidden = !order && !rule;
-  if (order || rule) {
-    mid.textContent = order ? order.label : rule.icon; mid.title = order ? order.text : rule.text;
-    mid.onclick = () => (order ? showCenterPopup(order) : birdPopup(lvl));
+  const two = lvl.perQuarter;
+  mid.hidden = !order && !rule && !two;
+  if (order || rule || two) {
+    const twoText = two ? `Exactement ${two} cartes devant chaque quartier` : '';
+    mid.textContent = two ? `${two} 🂠` : order ? order.label : rule.icon; mid.title = two ? twoText : order ? order.text : rule.text;
+    if (two) mid.innerHTML = `${two}<i class="miniPair" aria-hidden="true"></i>`;
+    mid.onclick = () => (two ? showInfoPopup('Règle du centre', `${two} cartes`, [`${twoText}.`, 'Jugé à la résolution.']) : order ? showCenterPopup(order) : birdPopup(lvl));
     mid.style.left = g.c + 'px'; mid.style.top = g.c + 'px'; mid.style.fontSize = Math.max(11, Math.min(17, g.S * 0.034)) + 'px';
   }
 
@@ -550,9 +553,10 @@ function rulesBlock() {
   const moves = lvl.quarters.map((qd, i) => (!qd.move ? '' : `<li><span class="qn">${i + 1}</span><span class="qt"><span><b>${moveLabel(qd.move)}</b>${describeMove(qd.move)}</span></span></li>`)).join('');
   const bird = !lvl.bird ? '' : `<li><span class="qn mid">${BIRD_RULE[lvl.bird.mode].icon}</span><span class="qt"><span><b>Oiseau de Sable</b>${BIRD_RULE[lvl.bird.mode].text}. Il part du n°${lvl.bird.start + 1} et avance de ${lvl.bird.step} (sens horaire) quand une carte est jouée à sa place.</span>${lvl.renaissance ? '<span><b>Jeton Renaissance</b>Il se retourne à chaque carte jouée sur l’Oiseau. Côté Nuit (au départ) : aucune carte visible.</span>' : ''}</span></li>`;
   const center = lvl.order ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${ORDERS[lvl.order].label}</b>Au centre : ${ORDERS[lvl.order].text.toLowerCase()}</span></span></li>` : '';
+  const two = lvl.perQuarter ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${lvl.perQuarter} cartes</b>Au centre : exactement ${lvl.perQuarter} cartes devant chaque quartier (jugé à la résolution)</span></span></li>` : '';
   return `<div class="clockRules"><h3>Règles de l’horloge</h3>
-    ${rows || center || bird ? `<ul class="qrules">${bird}${center}${rows}${moves}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
-    <ul class="common"><li>Au moins 1 carte par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
+    ${rows || center || bird || two ? `<ul class="qrules">${bird}${center}${two}${rows}${moves}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
+    <ul class="common"><li>${lvl.perQuarter ? `Exactement ${lvl.perQuarter} cartes` : 'Au moins 1 carte'} par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
     <li>${lvl.noLimit ? 'Pas de limite à 24' : '24 maximum par quartier'}</li>${lvl.noFaceUp ? '<li class="alert">Aucune carte face visible</li>' : ''}</ul></div>`;
 }
 

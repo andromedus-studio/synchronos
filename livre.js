@@ -50,7 +50,7 @@ const Book = (() => {
   /* un petit cadran du jeu, avec les numéros de quartiers et, au besoin, les badges des défis */
   function miniClock(theme, p, level) {
     const R = 100, at = (r, d) => [R + r * Math.sin((d * Math.PI) / 180), R - r * Math.cos((d * Math.PI) / 180)];
-    let s = `<svg class="bkClock" viewBox="-58 -44 316 288" aria-hidden="true">${clockArt(R, theme, p)}${clockHub(R, level ? level.noLimit : false, p, level && level.noFaceUp)}`;
+    let s = `<svg class="bkClock" viewBox="-58 -44 316 288" aria-hidden="true">${clockArt(R, theme, p)}${clockHub(R, level ? level.noLimit : false, p, level && level.noFaceUp, level && level.perQuarter)}`;
     s += `<path d="M${R} 24L${R + 6} ${R - 14}H${R - 6}Z" fill="#f7dfa0" stroke="#3a2710"/>`;
     for (let i = 0; i < 6; i++) {
       const [x, y] = at(126, i * 60 + 30), rules = level ? level.quarters[i].rules : [];
@@ -158,6 +158,12 @@ const Book = (() => {
       <p>Les cartes restent dans l’ordre de la donne : joue toujours celle de gauche.</p>
       <p class="dim">À 2 joueurs, l’ordre porte sur les cartes que tu as en main, réserve comprise une fois arrivée.</p>`],
 
+    ['Deux par quartier', () => `
+      <p>Au chapitre V, le centre impose <b>exactement 2 cartes devant chaque quartier</b> : 12 cartes, 6 quartiers.</p>
+      ${miniClock('polypes', 'bk5-', levelById('5-2'))}
+      <p>C’est jugé à la <b>résolution</b> : rien n’empêche de poser une 3e carte, mais l’épreuve sera alors perdue.</p>
+      <p class="dim">Sur cette horloge, il faut aussi la plus petite carte au n°1 et la somme la plus proche de 15 au n°5.</p>`],
+
     ['Mirage : l’Oiseau de Sable', () => `
       <p>L’extension ajoute un oiseau posé sur le cadran. Il avance quand on pose des cartes, et il surveille l’aiguille.</p>
       <div class="bkBird">${birdSvg(1)}</div>
@@ -182,7 +188,7 @@ const Book = (() => {
 
     ['Les chapitres', () => `
       <div class="bkChaps">${[['I', 'Éveil', 'nuit', 'Les bases. Pas de plafond sur les 3 premières horloges.'], ['II', 'Interdit', 'sapins', 'Des cartes interdites, puis aucun indice.'],
-        ['III', 'Démesure', 'marais', 'Le plateau tourne ; plus petites et plus grandes.'], ['IV', 'Tumulte', 'lagon', 'La règle du centre impose l’ordre.']]
+        ['III', 'Démesure', 'marais', 'Le plateau tourne ; plus petites et plus grandes.'], ['IV', 'Tumulte', 'lagon', 'La règle du centre impose l’ordre.'], ['V', 'Quiétude', 'polypes', 'Exactement 2 cartes par quartier.']]
         .map(([n, name, th, text], i) => `<div><svg viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, th, 'bkc' + i + '-')}</svg><p><b>${n} · ${name}</b><br>${text}</p></div>`).join('')}</div>
       <p>Chaque chapitre compte 4 horloges, la 4e est un <b>boss</b>.</p>
       <p>L’extension <b>Mirage</b> a ses 4 horloges à part, jouables à tout moment.</p>

@@ -8,7 +8,7 @@ const Bgm = (() => {
   const FILES = {
     theme: 'theme synchronos 1.mp3',
     p1: 'synchronos P1.mp3', p2: 'synchronos P2.mp3', p3: 'synchronos P3.mp3', p4: 'synchronos P4.mp3',
-    x1: 'synchronos P1-1.mp3', x2: 'synchronos P2-1.mp3', x3: 'synchronos P3-1.mp3', x4: 'synchronos P4-1.mp3',
+    x1: 'synchronos P1-1.mp3', x2: 'synchronos P2-1.mp3', x3: 'synchronos p3-1.mp3', x4: 'synchronos p4-1.mp3',
     ambient: 'ambiance.mp3',
   };
   const AMBIENT_VOLUME = 0.3, FADE_MS = 2000, TICK = 50;

@@ -1,11 +1,16 @@
 /* Synchronos — cadran original « Désert de nuit » (SVG) : laiton, ciel étoilé, dunes, sablier.
-   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule | lagon | corail | abysses | tortue
-   clockHub(R, noLimit, p, noFaceUp) : médaillon central (dessiné au-dessus des séparateurs) */
+   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule | lagon | corail | abysses | tortue | recif | polypes | gorgones | corailor
+   clockHub(R, noLimit, p, noFaceUp, perQuarter) : médaillon central (dessiné au-dessus des séparateurs) */
 const FOREST = ['sapins', 'lac', 'sousbois', 'arbredor'];
 const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
 const SEA = ['lagon', 'corail', 'abysses', 'tortue'];
+const REEF = ['recif', 'polypes', 'gorgones', 'corailor'];
 const DESERT = ['tourbillon', 'perles', 'vitraux', 'oiseaudor'];
 const THEMES = {
+  recif:    { brass: ['#f2fbf7', '#8fb8b4', '#d5ece6', '#4a6e70'], leather: ['#2b6a78', '#0d2c38'], sky: ['#2fa6d6', '#1b6fb4', '#123f86'] },
+  polypes:  { brass: ['#f2fbf7', '#8fb8b4', '#d5ece6', '#4a6e70'], leather: ['#245f7a', '#0b2638'], sky: ['#3aa0dc', '#2563ad', '#1b2f7a'] },
+  gorgones: { brass: ['#ffe9dc', '#c98f7c', '#f6cdb8', '#7a4a40'], leather: ['#2a4f78', '#0d1e38'], sky: ['#4a8fd4', '#4456a8', '#3a2a78'] },
+  corailor: { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#123f66', '#051a2e'], sky: ['#2b78b8', '#36408f', '#55296e'] },
   tourbillon: { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#7a3308', '#2e1202'], sky: ['#2a1030', '#6e2a14', '#b8540f'] },
   perles:     { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#86390a', '#331502'], sky: ['#4a1c10', '#9a4310', '#d9721a'] },
   vitraux:    { brass: ['#ffd59a', '#b8641c', '#e8993f', '#64300a'], leather: ['#8f3f0b', '#381803'], sky: ['#5a220c', '#a84e10', '#e8861f'] },
@@ -44,7 +49,7 @@ function clockArt(R, theme = 'nuit', p = '') {
     <filter id="${p}cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter></defs>`;
   // boîtier : laiton, couronne de cuir, graduations et rivets
   s += circle(0.985, `fill="url(#${p}brass)" filter="url(#${p}cs)"`);
-  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue' || theme === 'oiseaudor') for (let i = 0; i < 24; i++) {
+  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue' || theme === 'corailor' || theme === 'oiseaudor') for (let i = 0; i < 24; i++) {
     const [x1, y1] = pt(R * 0.97, i * 15 - 4), [x2, y2] = pt(R * 1.07, i * 15), [x3, y3] = pt(R * 0.97, i * 15 + 4);
     s += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}Z" fill="url(#${p}brass)"/>`;
   }
@@ -84,6 +89,7 @@ function clockArt(R, theme = 'nuit', p = '') {
   }
   if (DESERT.includes(theme)) s += desertArt(R, theme);
   else if (SEA.includes(theme)) s += seaArt(R, theme);
+  else if (REEF.includes(theme)) s += reefArt(R, theme);
   else if (MARSH.includes(theme)) s += marshArt(R, theme);
   else if (!FOREST.includes(theme)) {
   s += `<path d="M${X(-0.8)} ${Y(0.24)} Q${X(-0.35)} ${Y(-0.02)} ${X(0.08)} ${Y(0.22)} T${X(0.8)} ${Y(0.14)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneFar)"/>`;
@@ -222,6 +228,41 @@ function seaArt(R, theme) {
   return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
 }
 
+/* Récifs du chapitre V, vus d'en haut (dessin original) : eau calme en anneaux, coraux en éventail
+   tout autour, sans haut ni bas pour que le plateau puisse tourner. */
+function reefArt(R, theme) {
+  const k = REEF.indexOf(theme), rad = (d) => (d * Math.PI) / 180;
+  const at = (r, d) => [+(r * Math.sin(rad(d))).toFixed(3), +(-r * Math.cos(rad(d))).toFixed(3)];
+  const put = (r, d, body, a = d + 180) => { const [x, y] = at(r, d); return `<g transform="translate(${x} ${y}) rotate(${a})">${body}</g>`; };
+  /* contour ondulé : un anneau d'eau */
+  const ring = (r, amp, waves, phase, attrs) => {
+    let p = '';
+    for (let d = 0; d <= 360; d += 6) { const [x, y] = at(r + amp * Math.sin(rad(d * waves + phase)), d); p += `${d ? 'L' : 'M'}${x} ${y}`; }
+    return `<path d="${p}Z" ${attrs}/>`;
+  };
+  const fan = (size, c) => {               // éventail de corail, ouvert vers le centre
+    let s = '';
+    for (let a = -64; a <= 64; a += 16) {
+      const len = size * (1 - Math.abs(a) / 190), [x, y] = at(len, a), [mx, my] = at(len * 0.55, a * 0.55);
+      const [bx, by] = at(len * 0.82, a + 17);
+      s += `<path d="M0 0Q${mx} ${my} ${x} ${y}M${mx} ${my}L${bx} ${by}" fill="none" stroke="${c}" stroke-width="${(size * 0.075).toFixed(3)}" stroke-linecap="round"/>`;
+    }
+    return s;
+  };
+  const fish = (r, d, size, c) => put(r, d, `<path d="M-.06 0Q0-.035 .06 0Q0 .035-.06 0ZM-.05 0L-.11-.035V.035Z" fill="${c}" transform="scale(${size})"/>`, d);
+  let s = ring(0.62, 0.03, 7, 0, 'fill="#0f3a86" opacity=".32"') + ring(0.47, 0.035, 5, 90, 'fill="#102a6e" opacity=".42"') + ring(0.31, 0.03, 6, 200, 'fill="#0a1c52" opacity=".5"');
+  [0.69, 0.55, 0.39, 0.24].forEach((r, i) => (s += ring(r, 0.022, 5 + i, i * 70, `fill="none" stroke="${k ? '#9fdcff' : '#f2fbff'}" stroke-opacity="${k ? 0.25 : 0.65}" stroke-width="${k ? 0.012 : 0.02}" stroke-dasharray="${k ? '.2 .07' : '.34 .05'}"`)));
+  for (let i = 0; i < (k ? 22 : 60); i++) { const [x, y] = at(0.2 + ((i * 37) % 52) / 100, i * 137); s += `<circle cx="${x}" cy="${y}" r="${(0.006 + (i % 4) * 0.004).toFixed(3)}" fill="#eafaff" opacity="${k ? 0.4 : 0.7}"/>`; }
+  if (k) {                                // plus le chapitre avance, plus le récif est fourni
+    const tones = [['#ff8f7a', '#ffb49a', '#e8697c'], ['#ff7f73', '#f59ab0', '#ffb35c'], ['#ffd36a', '#ff8f7a', '#ffe9a8']][k - 1];
+    const n = [6, 10, 12][k - 1];
+    for (let i = 0; i < n; i++) s += put(0.76, (i * 360) / n + k * 11, fan(0.2 + (i % 3) * 0.04 + k * 0.012, tones[i % 3]));
+    for (let i = 0; i < n; i++) { const [x, y] = at(0.68, (i * 360) / n + k * 11 + 180 / n); for (let j = 0; j < 5; j++) s += `<circle cx="${+(x + Math.sin(j * 2.5) * 0.035).toFixed(3)}" cy="${+(y + Math.cos(j * 2.5) * 0.035).toFixed(3)}" r=".016" fill="${tones[(i + 1) % 3]}" opacity=".75"/>`; }
+    for (let i = 0; i < 2 + k * 3; i++) s += fish(0.27 + (i % 3) * 0.07, i * 97 + 20, 0.75 + (i % 2) * 0.25, k === 3 ? '#ffe27a' : '#ffb08a');
+  }
+  return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
+}
+
 /* Marais vus d'en haut (dessin original) : sans haut ni bas, pour que le plateau puisse tourner. */
 function marshArt(R, theme) {
   const f = (n) => n.toFixed(1), X = (k) => f(R + R * k), rad = (d) => (d * Math.PI) / 180;
@@ -274,9 +315,13 @@ function marshArt(R, theme) {
   return s;
 }
 
-function clockHub(R, noLimit, p = '', noFaceUp = false) {
+function clockHub(R, noLimit, p = '', noFaceUp = false, perQuarter = 0) {
   const f = (n) => n.toFixed(1);
   let s = `<circle cx="${f(R)}" cy="${f(R)}" r="${f(R * 0.135)}" fill="url(#${p}brass)" stroke="#3a2710" stroke-width="2"/><circle cx="${f(R)}" cy="${f(R)}" r="${f(R * 0.102)}" fill="#1c100b" stroke="#fff0c4" stroke-width=".8"/>`;
+  if (perQuarter) {                     // deux cartes : autant devant chaque quartier
+    const card = (dx, dy, a) => `<rect x="${f(R - R * 0.034 + dx)}" y="${f(R - R * 0.05 + dy)}" width="${f(R * 0.068)}" height="${f(R * 0.1)}" rx="${f(R * 0.012)}" fill="#1c100b" stroke="#f7dfa0" stroke-width="1.3" transform="rotate(${a} ${f(R + dx)} ${f(R + dy)})"/>`;
+    return s + card(-R * 0.018, -R * 0.006, -14) + card(R * 0.022, R * 0.01, 10);
+  }
   if (noFaceUp) {                       // œil barré : aucune carte visible
     const w = R * 0.085, h = R * 0.055;
     return s + `<path d="M${f(R - w)} ${f(R)}Q${f(R)} ${f(R - h * 1.6)} ${f(R + w)} ${f(R)}Q${f(R)} ${f(R + h * 1.6)} ${f(R - w)} ${f(R)}Z" fill="none" stroke="#f7dfa0" stroke-width="1.3"/><path d="M${f(R - w * 0.4)} ${f(R - w * 0.4)}l${f(w * 0.8)} ${f(w * 0.8)}m0 ${f(-w * 0.8)}l${f(-w * 0.8)} ${f(w * 0.8)}" stroke="#ff6a55" stroke-width="2" stroke-linecap="round"/>`;
