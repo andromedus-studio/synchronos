@@ -178,7 +178,7 @@ const Book = (() => {
       <p class="dim">Exemple : au n°6, avancer de 1 le fait passer au n°1 : il franchit l’aiguille.</p>`],
 
     ['Mode expert : Renaissance', () => `
-      <p>Coche <b>Mode expert</b> (à la création d’un salon ou en partie locale) pour ajouter ce jeton à <b>n’importe quelle horloge du jeu de base</b>.</p>
+      <p>Réussissez les <b>4 horloges Mirage</b> en salon pour débloquer le mode expert. Coche alors <b>Mode expert</b> (à la création d’un salon ou en partie locale) pour ajouter ce jeton à <b>n’importe quelle horloge du jeu de base</b>.</p>
       <div class="bkCards"><figure class="bkBird">${tokenSvg(true)}</figure><span class="bkArrow">⇄</span><figure class="bkBird">${tokenSvg(false)}</figure></div>
       <ul><li>L’Oiseau part du quartier n°1 et avance de <b>2</b>.</li>
       <li>Il franchit l’aiguille avec la dernière carte, et pas avant.</li>

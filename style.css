@@ -508,3 +508,5 @@ body[data-expert=day] .panel .dim,body[data-expert=day] .gearCap{color:#f3d7b0}
 .miniPair::before,.miniPair::after{content:'';position:absolute;top:0;width:.62em;height:.92em;border:1.5px solid currentColor;border-radius:.12em;background:#1c100b}
 .miniPair::before{left:.08em;transform:rotate(-12deg)}
 .miniPair::after{left:.52em;top:.06em;transform:rotate(10deg)}
+
+.expert.locked{cursor:default;filter:grayscale(.85);opacity:.65}

@@ -204,7 +204,8 @@ const renPopup = (night) => showInfoPopup('Jeton Renaissance', night ? '☾ Nuit
   `${BIRD_RULE.last.text}.`, 'Le jeton se retourne à chaque carte jouée devant le quartier de l’Oiseau.']);
 
 /* Mode expert (jeton Renaissance) : case à cocher avec l'oiseau et la règle. input = attributs de la case. */
-const expertCard = (checked, input) => `<label class="expert ${checked ? 'on' : ''}">
+const expertCard = (checked, input) => !Progress.expertOpen ? `<div class="expert locked">
+  <span class="exHead">${birdSvg(2)}<span class="exName"><b>🔒 Mode expert</b><small>Termine les 4 horloges Mirage en salon (${Progress.mirageCount()}/4)</small></span></span></div>` : `<label class="expert ${checked ? 'on' : ''}">
   <span class="exHead">${birdSvg(2)}<span class="exName"><b>Mode expert</b><small>Jeton Renaissance · plus difficile</small></span><input type="checkbox" ${input} ${checked ? 'checked' : ''} aria-label="Mode expert"></span>
   <span class="exRules"><span>L’Oiseau de Sable part du n°1 et avance de <b>2</b> quand une carte est jouée devant lui.</span>
   <span>Il doit franchir l’aiguille avec la <b>dernière carte</b>. Plus tôt : la partie s’arrête.</span>

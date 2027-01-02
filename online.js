@@ -179,7 +179,7 @@ const Online = (() => {
     const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
     const now = Net.now();
     await db.set(`${BASE}/${c}`, {
-      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, ren: !ext && form.ren ? 1 : 0, status: 'waiting', createdAt: now, updatedAt: now },
+      meta: { name: form.name.trim() || `Salon de ${pseudo}`, host: uid, hostName: pseudo, maxPlayers: form.max, levels, ren: !ext && form.ren && Progress.expertOpen ? 1 : 0, status: 'waiting', createdAt: now, updatedAt: now },
       players: { [uid]: { name: pseudo, joinedAt: now } },
     });
     db.onDisconnectRemove(`${BASE}/${c}`);

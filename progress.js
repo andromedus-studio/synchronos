@@ -69,6 +69,9 @@ const Progress = (() => {
     get syncing() { return syncing; },
     isDone: (id) => !!done[id],
     isExpert: (id) => !!done[id]?.x,               // réussie aussi avec l'oiseau (mode expert)
+    /* mode expert : débloqué une fois les 4 horloges Mirage réussies */
+    mirageCount: () => ['M-1', 'M-2', 'M-3', 'M-4'].filter((id) => done[id]).length,
+    get expertOpen() { return this.mirageCount() === 4; },
     /* jouable : déjà réussie (même chez un ami), la première, ou celle qui suit une réussite */
     isUnlocked(id) {
       const ext = id.startsWith('M-'), all = CHAPTERS.filter((c) => !!c.ext === ext).flatMap((c) => c.clocks), i = all.indexOf(id);

@@ -2,7 +2,7 @@
 
 Adaptation fan-made, en HTML/CSS/JS pur, du jeu coopératif de plateau **Take Time**.
 Dernière mise à jour : **30/12/2026**. Auteur : Dam (andromedus-studio).
-Dernière version livrée : **v20270102-1300**.
+Dernière version livrée : **v20270102-1320**.
 
 ---
 
@@ -22,7 +22,7 @@ Dernière version livrée : **v20270102-1300**.
 
 **Attention dans le CSS** : la classe `.back` désigne le dos des cartes. Le bouton « Retour » doit être ciblé avec `button.back` (sinon les cartes s'affichent écrasées et noires).
 
-**Au moment de cette fiche** : la v20270102-1300 vient d’être livrée (`engine.js`, `game.js`, `clock.js`, `progress.js`, `livre.js`, `audio.js`, `style.css`, `index.html`, `sw.js`). Vérifier qu’elle est déposée.
+**Au moment de cette fiche** : la v20270102-1320 vient d’être livrée (`engine.js`, `game.js`, `clock.js`, `progress.js`, `livre.js`, `audio.js`, `style.css`, `index.html`, `sw.js`). Vérifier qu’elle est déposée.
 
 ---
 
@@ -253,3 +253,4 @@ Ajouter aussi le nom du chapitre dans `progress.js` (`CHAPTERS`) et, pour un nou
 - **01/01** (v20270101-0100) : en mode expert, le décor suit le jeton Renaissance (nuit teintée orange / plein jour orange foncé) ; petit oiseau à 45° sous les horloges réussies en salon en mode expert (champ `x` dans la progression).
 - **01/01** (v20270101-0130) : Mirage et mode expert jouent les pistes `synchronos P1-1.mp3` à `P4-1.mp3`, enchaînées en partant de la place de la pendule (fichiers à la racine) ; repère « Mode expert » avec l’oiseau dans la liste des salons et le salon d’attente.
 - **02/01** (v20270102-1300) : chapitre V « Quiétude » (thème coraux), exactement 2 cartes par quartier jugé à la résolution, plateau tournant. H2 : ▼ au n°1, ◎15 au n°5 ; H3 : ▼ au n°1, ▲ au n°2 ; H4 boss : 3e carte au n°1, ☀+☾ aux n°2 et 3, 2e carte au n°4. Pistes Mirage/expert : les fichiers 3 et 4 s’appellent `synchronos p3-1.mp3` et `p4-1.mp3` (p minuscule).
+- **02/01** (v20270102-1320) : mode expert verrouillé (salon et local) tant que les 4 horloges Mirage ne sont pas réussies en salon ; seul l’hôte doit l’avoir débloqué.
