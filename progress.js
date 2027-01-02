@@ -4,7 +4,7 @@
 const CHAPTERS = Array.from({ length: 10 }, (_, i) => ({
   no: i + 1,
   roman: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][i],
-  name: ['Éveil', 'Interdit', 'Démesure', 'Tumulte', 'Quiétude'][i] || '',          // compléter les noms au fil des chapitres
+  name: ['Éveil', 'Interdit', 'Démesure', 'Tumulte', 'Quiétude', 'Profondeur'][i] || '',          // compléter les noms au fil des chapitres
   clocks: [1, 2, 3, 4].map((c) => `${i + 1}-${c}`),
 }));
 /* extension : affichée après le chapitre IV, débloquée à part du jeu de base */

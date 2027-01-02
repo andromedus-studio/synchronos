@@ -164,6 +164,13 @@ const Book = (() => {
       <p>C’est jugé à la <b>résolution</b> : rien n’empêche de poser une 3e carte, mais l’épreuve sera alors perdue.</p>
       <p class="dim">Sur cette horloge, il faut aussi la plus petite carte au n°1 et la somme la plus proche de 15 au n°5.</p>`],
 
+    ['La soustraction', () => `
+      <p>Au chapitre VI, toujours <b>2 cartes par quartier</b>, mais on ne les additionne plus pour monter : on prend <b>la grande moins la petite</b>.</p>
+      <div class="bkCards">${card('lunar_12')}<span class="bkArrow">−</span>${card('solar_8')}<span class="bkArrow">= 4</span></div>
+      <p>Depuis l’aiguille, les différences doivent être <b>égales ou plus grandes</b> :</p>
+      <p><b>0 · 2 · 4 · 4 · 5 · 9</b></p>
+      <p>Les autres défis (◎, 24 maximum…) portent toujours sur la <b>somme</b> : ici 12 + 8 = 20.</p>`],
+
     ['Mirage : l’Oiseau de Sable', () => `
       <p>L’extension ajoute un oiseau posé sur le cadran. Il avance quand on pose des cartes, et il surveille l’aiguille.</p>
       <div class="bkBird">${birdSvg(1)}</div>
@@ -188,7 +195,7 @@ const Book = (() => {
 
     ['Les chapitres', () => `
       <div class="bkChaps">${[['I', 'Éveil', 'nuit', 'Les bases. Pas de plafond sur les 3 premières horloges.'], ['II', 'Interdit', 'sapins', 'Des cartes interdites, puis aucun indice.'],
-        ['III', 'Démesure', 'marais', 'Le plateau tourne ; plus petites et plus grandes.'], ['IV', 'Tumulte', 'lagon', 'La règle du centre impose l’ordre.'], ['V', 'Quiétude', 'polypes', 'Exactement 2 cartes par quartier.']]
+        ['III', 'Démesure', 'marais', 'Le plateau tourne ; plus petites et plus grandes.'], ['IV', 'Tumulte', 'lagon', 'La règle du centre impose l’ordre.'], ['V', 'Quiétude', 'polypes', 'Exactement 2 cartes par quartier.'], ['VI', 'Profondeur', 'ballet', 'On soustrait : les différences doivent monter.']]
         .map(([n, name, th, text], i) => `<div><svg viewBox="0 0 200 200" aria-hidden="true">${clockArt(100, th, 'bkc' + i + '-')}</svg><p><b>${n} · ${name}</b><br>${text}</p></div>`).join('')}</div>
       <p>Chaque chapitre compte 4 horloges, la 4e est un <b>boss</b>.</p>
       <p>L’extension <b>Mirage</b> a ses 4 horloges à part, jouables à tout moment.</p>

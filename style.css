@@ -510,3 +510,6 @@ body[data-expert=day] .panel .dim,body[data-expert=day] .gearCap{color:#f3d7b0}
 .miniPair::after{left:.52em;top:.06em;transform:rotate(10deg)}
 
 .expert.locked{cursor:default;filter:grayscale(.85);opacity:.65}
+
+/* règle du centre du chapitre VI : carte − carte */
+.miniCard{display:inline-block;width:.62em;height:.92em;margin:0 .12em;vertical-align:-.1em;border:1.5px solid currentColor;border-radius:.12em;background:#1c100b}

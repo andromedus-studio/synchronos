@@ -1,12 +1,17 @@
 /* Synchronos — cadran original « Désert de nuit » (SVG) : laiton, ciel étoilé, dunes, sablier.
-   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule | lagon | corail | abysses | tortue | recif | polypes | gorgones | corailor
+   clockArt(R, theme, p) : fond du cadran, carré de côté 2R ; theme = nuit | mirage | tempete | boss | sapins | lac | sousbois | arbredor | marais | nenuphars | roseaux | libellule | lagon | corail | abysses | tortue | recif | polypes | gorgones | corailor | gouffre | meduses | ballet | meduseor
    clockHub(R, noLimit, p, noFaceUp, perQuarter) : médaillon central (dessiné au-dessus des séparateurs) */
 const FOREST = ['sapins', 'lac', 'sousbois', 'arbredor'];
 const MARSH = ['marais', 'nenuphars', 'roseaux', 'libellule'];
 const SEA = ['lagon', 'corail', 'abysses', 'tortue'];
 const REEF = ['recif', 'polypes', 'gorgones', 'corailor'];
+const DEEP = ['gouffre', 'meduses', 'ballet', 'meduseor'];
 const DESERT = ['tourbillon', 'perles', 'vitraux', 'oiseaudor'];
 const THEMES = {
+  gouffre:  { brass: ['#f1ecff', '#9a8fc4', '#d9d0f2', '#4d4474'], leather: ['#2a2358', '#0d0a24'], sky: ['#6a54b8', '#43308a', '#241a58'] },
+  meduses:  { brass: ['#f1ecff', '#9a8fc4', '#d9d0f2', '#4d4474'], leather: ['#261f52', '#0b0820'], sky: ['#5c48ac', '#382880', '#1c144c'] },
+  ballet:   { brass: ['#e8e2ff', '#8a7cc0', '#cabdf0', '#40356c'], leather: ['#1f1a48', '#08061a'], sky: ['#503c9c', '#2e2070', '#150e3e'] },
+  meduseor: { brass: ['#fff6c9', '#e0a92c', '#ffe27a', '#8a5a08'], leather: ['#241a5c', '#0a0724'], sky: ['#4a3a9e', '#241866', '#100a34'] },
   recif:    { brass: ['#f2fbf7', '#8fb8b4', '#d5ece6', '#4a6e70'], leather: ['#2b6a78', '#0d2c38'], sky: ['#2fa6d6', '#1b6fb4', '#123f86'] },
   polypes:  { brass: ['#f2fbf7', '#8fb8b4', '#d5ece6', '#4a6e70'], leather: ['#245f7a', '#0b2638'], sky: ['#3aa0dc', '#2563ad', '#1b2f7a'] },
   gorgones: { brass: ['#ffe9dc', '#c98f7c', '#f6cdb8', '#7a4a40'], leather: ['#2a4f78', '#0d1e38'], sky: ['#4a8fd4', '#4456a8', '#3a2a78'] },
@@ -49,7 +54,7 @@ function clockArt(R, theme = 'nuit', p = '') {
     <filter id="${p}cs" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".55"/></filter></defs>`;
   // boîtier : laiton, couronne de cuir, graduations et rivets
   s += circle(0.985, `fill="url(#${p}brass)" filter="url(#${p}cs)"`);
-  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue' || theme === 'corailor' || theme === 'oiseaudor') for (let i = 0; i < 24; i++) {
+  if (theme === 'boss' || theme === 'arbredor' || theme === 'libellule' || theme === 'tortue' || theme === 'corailor' || theme === 'meduseor' || theme === 'oiseaudor') for (let i = 0; i < 24; i++) {
     const [x1, y1] = pt(R * 0.97, i * 15 - 4), [x2, y2] = pt(R * 1.07, i * 15), [x3, y3] = pt(R * 0.97, i * 15 + 4);
     s += `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}L${f(x3)} ${f(y3)}Z" fill="url(#${p}brass)"/>`;
   }
@@ -90,6 +95,7 @@ function clockArt(R, theme = 'nuit', p = '') {
   if (DESERT.includes(theme)) s += desertArt(R, theme);
   else if (SEA.includes(theme)) s += seaArt(R, theme);
   else if (REEF.includes(theme)) s += reefArt(R, theme);
+  else if (DEEP.includes(theme)) s += deepArt(R, theme);
   else if (MARSH.includes(theme)) s += marshArt(R, theme);
   else if (!FOREST.includes(theme)) {
   s += `<path d="M${X(-0.8)} ${Y(0.24)} Q${X(-0.35)} ${Y(-0.02)} ${X(0.08)} ${Y(0.22)} T${X(0.8)} ${Y(0.14)} V${Y(0.8)} H${X(-0.8)}Z" fill="url(#${p}duneFar)"/>`;
@@ -260,6 +266,32 @@ function reefArt(R, theme) {
     for (let i = 0; i < n; i++) { const [x, y] = at(0.68, (i * 360) / n + k * 11 + 180 / n); for (let j = 0; j < 5; j++) s += `<circle cx="${+(x + Math.sin(j * 2.5) * 0.035).toFixed(3)}" cy="${+(y + Math.cos(j * 2.5) * 0.035).toFixed(3)}" r=".016" fill="${tones[(i + 1) % 3]}" opacity=".75"/>`; }
     for (let i = 0; i < 2 + k * 3; i++) s += fish(0.27 + (i % 3) * 0.07, i * 97 + 20, 0.75 + (i % 2) * 0.25, k === 3 ? '#ffe27a' : '#ffb08a');
   }
+  return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
+}
+
+/* Grands fonds du chapitre VI (dessin original) : tourbillon violet et méduses lumineuses en ronde,
+   sans haut ni bas pour que le plateau puisse tourner. */
+function deepArt(R, theme) {
+  const k = DEEP.indexOf(theme), rad = (d) => (d * Math.PI) / 180;
+  const at = (r, d) => [+(r * Math.sin(rad(d))).toFixed(3), +(-r * Math.cos(rad(d))).toFixed(3)];
+  /* filaments en spirale : le tourbillon */
+  const swirl = (start, r0, r1, turn, attrs) => {
+    let p = '';
+    for (let i = 0; i <= 20; i++) { const t = i / 20, [x, y] = at(r0 + (r1 - r0) * t, start + turn * t); p += `${i ? 'L' : 'M'}${x} ${y}`; }
+    return `<path d="${p}" fill="none" stroke-linecap="round" ${attrs}/>`;
+  };
+  let s = [0.6, 0.44, 0.28].map((r, i) => `<circle r="${r}" fill="#0c0630" opacity="${0.18 + i * 0.1}"/>`).join('');
+  for (let i = 0; i < 9; i++) s += swirl(i * 40, 0.76, 0.18, 150, `stroke="${i % 2 ? '#8f7be0' : '#1a1050'}" stroke-width="${i % 2 ? 0.035 : 0.06}" opacity="${i % 2 ? 0.35 : 0.45}"`);
+  for (let i = 0; i < 16 + k * 14; i++) { const [x, y] = at(0.2 + ((i * 31) % 52) / 100, i * 137); s += `<circle cx="${x}" cy="${y}" r="${(0.005 + (i % 3) * 0.004).toFixed(3)}" fill="${i % 5 ? '#cfe9ff' : '#ff9fd8'}" opacity=".8"/>`; }
+  /* une méduse, cloche vers l'avant de la ronde et filaments à la traîne */
+  const jelly = (r, d, size, c) => {
+    const [x, y] = at(r, d);
+    const tails = [-0.07, -0.025, 0.025, 0.07].map((dx, i) => `<path d="M${dx} .02Q${dx + (i % 2 ? 0.06 : -0.06)} .13 ${dx} .22T${dx * 0.5} ${0.36 + (i % 2) * 0.07}" fill="none" stroke="${c}" stroke-width=".011" stroke-linecap="round" opacity=".75"/>`).join('');
+    return `<g transform="translate(${x} ${y}) rotate(${d + 90}) scale(${size})"><circle cy="-.04" r=".19" fill="${c}" opacity=".14"/>${tails}<path d="M-.11 .02Q-.12-.15 0-.15T.11 .02Q.055.055 0 .02Q-.055.055-.11 .02Z" fill="${c}" fill-opacity=".82"/><g fill="#fff" opacity=".85"><circle cx="-.03" cy="-.06" r=".017"/><circle cx=".03" cy="-.06" r=".017"/><circle cy="-.095" r=".013"/></g></g>`;
+  };
+  const gold = k === 3, tones = gold ? ['#ffd977', '#a9e4ff', '#ffb9e0'] : ['#9fd8ff', '#c9b4ff', '#ff9fd8'];
+  const n = [0, 3, 6, 9][k];
+  for (let i = 0; i < n; i++) s += jelly(0.44 + (i % 3) * 0.075, (i * 360) / n + 25, 0.72 + ((i * 2) % 3) * 0.2, tones[i % 3]);
   return `<g transform="translate(${R} ${R}) scale(${R})">${s}</g>`;
 }
 

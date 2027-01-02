@@ -515,10 +515,10 @@ function renderStage() {
   const two = lvl.perQuarter;
   mid.hidden = !order && !rule && !two;
   if (order || rule || two) {
-    const twoText = two ? `Exactement ${two} cartes devant chaque quartier` : '';
+    const twoText = two ? `Exactement ${two} cartes devant chaque quartier` + (lvl.diff ? '. On compte la différence entre les deux : elle doit monter depuis l’aiguille (les autres défis gardent la somme)' : '') : '';
     mid.textContent = two ? `${two} 🂠` : order ? order.label : rule.icon; mid.title = two ? twoText : order ? order.text : rule.text;
-    if (two) mid.innerHTML = `${two}<i class="miniPair" aria-hidden="true"></i>`;
-    mid.onclick = () => (two ? showInfoPopup('Règle du centre', `${two} cartes`, [`${twoText}.`, 'Jugé à la résolution.']) : order ? showCenterPopup(order) : birdPopup(lvl));
+    if (two) mid.innerHTML = lvl.diff ? '<i class="miniCard" aria-hidden="true"></i>−<i class="miniCard" aria-hidden="true"></i>' : `${two}<i class="miniPair" aria-hidden="true"></i>`;
+    mid.onclick = () => (two ? showInfoPopup('Règle du centre', lvl.diff ? 'Soustraction' : `${two} cartes`, [`${twoText}.`, 'Jugé à la résolution.']) : order ? showCenterPopup(order) : birdPopup(lvl));
     mid.style.left = g.c + 'px'; mid.style.top = g.c + 'px'; mid.style.fontSize = Math.max(11, Math.min(17, g.S * 0.034)) + 'px';
   }
 
@@ -554,10 +554,11 @@ function rulesBlock() {
   const moves = lvl.quarters.map((qd, i) => (!qd.move ? '' : `<li><span class="qn">${i + 1}</span><span class="qt"><span><b>${moveLabel(qd.move)}</b>${describeMove(qd.move)}</span></span></li>`)).join('');
   const bird = !lvl.bird ? '' : `<li><span class="qn mid">${BIRD_RULE[lvl.bird.mode].icon}</span><span class="qt"><span><b>Oiseau de Sable</b>${BIRD_RULE[lvl.bird.mode].text}. Il part du n°${lvl.bird.start + 1} et avance de ${lvl.bird.step} (sens horaire) quand une carte est jouée à sa place.</span>${lvl.renaissance ? '<span><b>Jeton Renaissance</b>Il se retourne à chaque carte jouée sur l’Oiseau. Côté Nuit (au départ) : aucune carte visible.</span>' : ''}</span></li>`;
   const center = lvl.order ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${ORDERS[lvl.order].label}</b>Au centre : ${ORDERS[lvl.order].text.toLowerCase()}</span></span></li>` : '';
+  const minus = lvl.diff ? `<li><span class="qn mid">−</span><span class="qt"><span><b>Soustraction</b>Au centre : dans chaque quartier, plus grande carte − plus petite. Ce sont ces résultats qui doivent monter ; les autres défis gardent la somme.</span></span></li>` : '';
   const two = lvl.perQuarter ? `<li><span class="qn mid">◎</span><span class="qt"><span><b>${lvl.perQuarter} cartes</b>Au centre : exactement ${lvl.perQuarter} cartes devant chaque quartier (jugé à la résolution)</span></span></li>` : '';
   return `<div class="clockRules"><h3>Règles de l’horloge</h3>
-    ${rows || center || bird || two ? `<ul class="qrules">${bird}${center}${two}${rows}${moves}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
-    <ul class="common"><li>${lvl.perQuarter ? `Exactement ${lvl.perQuarter} cartes` : 'Au moins 1 carte'} par quartier</li><li>Sommes croissantes (≥) depuis l’aiguille</li>
+    ${rows || center || bird || two ? `<ul class="qrules">${bird}${center}${two}${minus}${rows}${moves}</ul><p class="qlegend">Le chiffre rond est le n° du quartier, compté depuis l’aiguille.</p>` : ''}
+    <ul class="common"><li>${lvl.perQuarter ? `Exactement ${lvl.perQuarter} cartes` : 'Au moins 1 carte'} par quartier</li><li>${lvl.diff ? 'Différences' : 'Sommes'} croissantes (≥) depuis l’aiguille</li>
     <li>${lvl.noLimit ? 'Pas de limite à 24' : '24 maximum par quartier'}</li>${lvl.noFaceUp ? '<li class="alert">Aucune carte face visible</li>' : ''}</ul></div>`;
 }
 
@@ -778,14 +779,17 @@ async function runResolution(demo) {
   for (let k = 0; k < QUARTERS; k++) {
     const qi = ev.order[k];
     state.active = qi; state.needleAngle = ang(state.needle) + k * 60; renderStage(); camera(qi); line(`Quartier n°${k + 1}…`); await sleep(950); if (!alive()) return;
-    let run = 0;
+    const lv = curLevel(), seen = [];
     for (const p of ev.quarters[qi].cards) {
-      state.revealed.add(p.card.id); run += p.card.value; state.sums[qi] = run; renderStage();
-      line(`Quartier n°${k + 1} : ${run}`); await sleep(800); if (!alive()) return;
+      state.revealed.add(p.card.id); seen.push(p.card.value);
+      const sum = seen.reduce((a, b) => a + b, 0), hi = Math.max(...seen), lo = Math.min(...seen), alone = lv.diff && seen.length < 2;
+      state.sums[qi] = alone ? null : quarterValue(lv, seen); renderStage();
+      line(`Quartier n°${k + 1} : ${!lv.diff ? sum : alone ? sum : `${hi} − ${lo} = ${hi - lo} (somme ${sum})`}`); await sleep(800); if (!alive()) return;
     }
-    state.qstat[qi] = run >= prev ? 'ok' : 'bad'; prev = run; renderStage(); await sleep(250); if (!alive()) return;
+    const value = ev.quarters[qi].value; state.sums[qi] = value;
+    state.qstat[qi] = value >= prev ? 'ok' : 'bad'; prev = value; renderStage(); await sleep(250); if (!alive()) return;
   }
-  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(2800);                // toutes les cartes retournées, bien en vue if (!alive()) return;
+  state.active = null; state.needleAngle = needleRest() + 360; renderStage(); camera(null); await sleep(2800); if (!alive()) return;      // toutes les cartes retournées, bien en vue
   Sfx.stop();
   showResult(ev);
   if (!isOnline() && !demo) state.bonus = ev.success ? 0 : Math.min(3, state.bonus + 1);

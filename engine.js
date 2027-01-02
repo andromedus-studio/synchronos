@@ -9,7 +9,9 @@ const QUARTERS = 6;
    quarters[i].rules : règles propres au quartier i
      { type:'count', n:1, color:'solar' }  -> exactement n cartes (toutes de cette couleur si color)
    turnable  : les joueurs tournent le plateau avant la pose (l'aiguille reste au nord)
-   perQuarter: règle du centre « exactement n cartes devant chaque quartier » (chapitre V) */
+   perQuarter: règle du centre « exactement n cartes devant chaque quartier » (chapitres V et VI)
+   diff      : c'est l'écart (plus grande - plus petite) de chaque quartier qui doit monter (chapitre VI) ;
+               toutes les autres règles continuent de porter sur la somme */
 const LEVELS = [
   {
     id: '1-1',
@@ -167,6 +169,34 @@ const LEVELS = [
       { rules: [{ type: 'first', n: 3 }] }, { rules: [{ type: 'pair' }] }, { rules: [{ type: 'pair' }] }, { rules: [{ type: 'first', n: 2 }] }, { rules: [] }, { rules: [] },
     ],
   },
+  {
+    id: '6-1', chapter: 'Profondeur', chapterNo: 'VI', clock: 1, title: 'Profondeur VI · Horloge 1',
+    theme: 'gouffre', needle: 0, noLimit: false, turnable: true, perQuarter: 2, diff: true,
+    quarters: [
+      { rules: [{ type: 'max' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '6-2', chapter: 'Profondeur', chapterNo: 'VI', clock: 2, title: 'Profondeur VI · Horloge 2',
+    theme: 'meduses', needle: 0, noLimit: false, turnable: true, perQuarter: 2, diff: true,
+    quarters: [
+      { rules: [{ type: 'forbid', values: [1, 2, 3] }] }, { rules: [{ type: 'pair' }] }, { rules: [] }, { rules: [] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '6-3', chapter: 'Profondeur', chapterNo: 'VI', clock: 3, title: 'Profondeur VI · Horloge 3',
+    theme: 'ballet', needle: 0, noLimit: false, turnable: true, perQuarter: 2, diff: true,
+    quarters: [
+      { rules: [{ type: 'target', v: 12 }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'first', n: 2 }, { type: 'first', n: 3 }] }, { rules: [] }, { rules: [] },
+    ],
+  },
+  {
+    id: '6-4', chapter: 'Profondeur', chapterNo: 'VI', clock: 4, title: 'Profondeur VI · Horloge 4 · Boss',
+    theme: 'meduseor', needle: 0, noLimit: false, turnable: true, perQuarter: 2, diff: true, boss: true,
+    quarters: [
+      { rules: [{ type: 'max', color: 'lunar' }] }, { rules: [] }, { rules: [] }, { rules: [{ type: 'min', color: 'solar' }] }, { rules: [{ type: 'target', v: 24 }] }, { rules: [] },
+    ],
+  },
 
   /* ---- Extension Mirage : l'Oiseau de Sable ----
      bird.start = quartier de départ (compté depuis l'aiguille, 0 = n°1) ; bird.mode : 'never' ne franchit jamais l'aiguille,
@@ -316,6 +346,9 @@ function deal(nPlayers) {
   });
 }
 
+/* Valeur d'un quartier pour l'ordre croissant : la somme, ou l'écart entre ses cartes (chapitre VI). */
+const quarterValue = (level, values) => (!level.diff ? values.reduce((s, v) => s + v, 0) : values.length ? Math.max(...values) - Math.min(...values) : 0);
+
 /* ---------- Résolution ----------
    placements : [{ card, quarter, order, faceUp, owner }] */
 function clockwiseOrder(needle) {
@@ -354,13 +387,14 @@ function evaluate(level, placements) {
     quarters: empty,
   });
 
+  quarters.forEach((q) => (q.value = quarterValue(level, q.cards.map((p) => p.card.value))));
   const bad = [];
   for (let k = 1; k < QUARTERS; k++)
-    if (quarters[order[k]].sum < quarters[order[k - 1]].sum) bad.push(order[k]);
+    if (quarters[order[k]].value < quarters[order[k - 1]].value) bad.push(order[k]);
   checks.push({
     id: 'order', ok: bad.length === 0,
-    label: 'Valeurs croissantes dans le sens horaire, depuis l’aiguille',
-    detail: bad.length ? bad.map((i) => `n°${pos(i)} (${quarters[i].sum}) est plus petit que n°${pos(i) - 1} (${quarters[order[pos(i) - 2]].sum})`).join(' ; ') : '',
+    label: `${level.diff ? 'Différences' : 'Valeurs'} croissantes dans le sens horaire, depuis l’aiguille`,
+    detail: bad.length ? bad.map((i) => `n°${pos(i)} (${quarters[i].value}) est plus petit que n°${pos(i) - 1} (${quarters[order[pos(i) - 2]].value})`).join(' ; ') : '',
     quarters: bad,
   });
 
